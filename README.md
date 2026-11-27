@@ -8,20 +8,20 @@
 
 **StackPath** is an interactive, real-time 3D digital twin of an automated **Goods-to-Person (G2P) warehouse pick station and Augmented Reality (AR) palletizing cell**, built with **React**, **Three.js**, and **React Three Fiber**.
 
-It models an end-to-end fulfillment workflow inside a **9 ft (2.74 m) hydraulic safety cage** connected directly to a **1-acre (100 m × 40 m) autonomous mobile robot (AMR) fulfillment field**:
+It models an end-to-end fulfillment workflow inside a **9 ft (2.74 m) hydraulic safety cage** connected directly to a **43,056 sq ft (100 m × 40 m) autonomous mobile robot (AMR) fulfillment field**:
 
-1. **AMR Pod Delivery (Rear Cage Entrance):** Autonomous mobile robots retrieve multi-shelf inventory pods stocked with pick totes from the 1-acre storage matrix and drive directly into the open rear bay of the 9 ft safety cage.
+1. **AMR Pod Delivery (Rear Cage Entrance):** Autonomous mobile robots retrieve multi-shelf inventory pods stocked with pick totes from the 43,056 sq ft storage matrix and drive directly into the open rear bay of the 9 ft safety cage.
 2. **Guided Operator Picking:** Dual 27" workstation monitors (Zone A & Zone B), Zebra thermal label printers, handheld barcode scanners, and an extendable **Carton Flow Bed** support ergonomic picking from the cage's always-open side windows and front station.
 3. **Pick-Triggered Overhead AR Laser Palletizing:** Overhead laser projectors stay in **standby (OFF)** until a carton is picked and scanned at the station. Immediately after a box is picked, **only the target lane's projector lights up**, casting a neon-green (or red fault) target footprint (`Slot • SKU • Dimensions`) onto **4 floor-fixed pallet roller lanes** across **3 interlocking layers** until placement is confirmed and the full order pallet is shrink-wrapped for dispatch.
-4. **Real HP Outbound CSV Wave Engine (`#7436608` – `#7408614`):** Powered by 10 real multi-SKU LTL outbound orders extracted from `outbound_11th-Sep-2026-7_55-am.csv`, with official web-sourced HP package and master-carton dimensions (`mm`) and weights (`kg`) dynamically shelf-packed onto 40"×48" GMA pallets by crush class (`HEAVY` base → `MEDIUM` tie → `LIGHT` top cap). Plus client-side **Load CSV** support for arbitrary outbound datasets.
-4. **Industrial Safety Interlocks:** A front hydraulic safety door switches the cell between **Pick Mode** (door locked, carton flow bed raised, light curtains active) and **Pallet Mode** (hydraulic door lifted via dual synchronized piston rods, carton flow bed retracted to the floor, and AMRs held outside the cage).
+4. **Multi-SKU Outbound CSV Wave Engine (`#7436608` – `#7408614`):** Powered by 10 multi-SKU LTL outbound orders with realistic package and master-carton dimensions (`mm`) and weights (`kg`) dynamically shelf-packed onto 40"×48" GMA pallets by crush class (`HEAVY` base → `MEDIUM` tie → `LIGHT` top cap), plus client-side **Load CSV** support for arbitrary outbound datasets.
+5. **Industrial Safety Interlocks:** A front hydraulic safety door switches the cell between **Pick Mode** (door locked, carton flow bed raised, light curtains active) and **Pallet Mode** (hydraulic door lifted via dual synchronized piston rods, carton flow bed retracted to the floor, and AMRs held outside the cage).
 
 ---
 
 ## Visual Showcase
 
-### Full 3D Pick Station & 1-Acre Overview
-Wide-angle view of the 9 ft hydraulic pick station, 4 palletizing roller lanes with overhead AR laser booms, Carton Flow Bed, and the connected 1-acre AMR storage field.
+### Full 3D Pick Station & 43,056 sq ft Field Overview
+Wide-angle view of the 9 ft hydraulic pick station, 4 palletizing roller lanes with overhead AR laser booms, Carton Flow Bed, and the connected 43,056 sq ft AMR storage field.
 
 ![StackPath 3D G2P Pick Station Overview](docs/images/hero-overview.png)
 
@@ -34,10 +34,10 @@ Overhead projectors illuminate the exact next carton footprint, dimensions, and 
 
 ---
 
-### 1-Acre Automation Field & AMR Fleet
-Seven animated Autonomous Mobile Robots operate across the fenced 100 m × 40 m warehouse floor—2 station-servicing G2P AMRs cycling inventory pods into the rear of the 9 ft cage and 5 highway AMRs cruising between 72 instanced storage pods (432 colored pick totes) and charging docks.
+### 43,056 sq ft Automation Field & AMR Fleet
+Seven animated Autonomous Mobile Robots operate across the fenced 43,056 sq ft (100 m × 40 m) warehouse floor—2 station-servicing G2P AMRs cycling inventory pods into the rear of the 9 ft cage and 5 highway AMRs cruising between 72 instanced storage pods (432 colored pick totes) and charging docks.
 
-![1-Acre AMR Automation Field](docs/images/amr-robotics-field.png)
+![43,056 sq ft AMR Automation Field](docs/images/amr-robotics-field.png)
 
 ---
 
@@ -50,8 +50,8 @@ Switching to **Pallet Mode** lifts the front mesh door on dual synchronized chro
 
 ## Key Features
 
-- **Real HP Outbound Dataset & Web-Sourced SKU Dimensions (`src/simulation/orderManifest.js`):**
-  - 10 real multi-SKU LTL outbound orders (`#7436608`, `#7417606`, `#7417446`, `#7401539`, `#7402486`, `#7402496`, `#7401521`, `#7405009`, `#7378051`, `#7408614`) from `outbound_11th-Sep-2026-7_55-am.csv`, spanning 29 HP SKUs (HP 218A/48A/58A/87A LaserJet toners, HP 881/883/891/638 5L & 10L Latex inks, HP 3D700 agents, photo paper, and 24-pack ink master cases).
+- **Multi-SKU Outbound Dataset & Dynamic Palletizing (`src/simulation/orderManifest.js`):**
+  - 10 multi-SKU LTL outbound orders (`#7436608`, `#7417606`, `#7417446`, `#7401539`, `#7402486`, `#7402496`, `#7401521`, `#7405009`, `#7378051`, `#7408614`) spanning 29 distinct SKUs across multiple carton footprints, weight classes, and case packs.
   - Dynamic 3D shelf-packing palletizer (`computeOrderPalletSlots`) sorts by crush class (`HEAVY` → `MEDIUM` → `LIGHT`), groups flat layers, avoids pallet overhang, and centers each layer over the `1016 × 1219 mm` pallet.
   - **5-Stage Pick-to-Project Cycle:** `Pick & Scan at Station` → `Target Lane Projector Lights Up` → `Controlled Horizontal + Vertical Placement` → `Projector Turns OFF` → `Stretch-Wrap & Dispatch`.
   - Smooth Carton Flow Bed glide and 2-phase controlled placement (`StationCartonTransfer.jsx`), plus client-side **Load CSV** import and automatic wave induction as pallets ship.
@@ -84,47 +84,9 @@ Switching to **Pallet Mode** lifts the front mesh door on dual synchronized chro
 ### URL Deep-Link Parameters
 You can launch specific configurations directly via query string:
 - `?preset=pallet&light=dim` — Night Shift AR pallet close-up
-- `?preset=robotics&light=dim` — 1-Acre AMR fleet view
+- `?preset=robotics&light=dim` — 43,056 sq ft AMR fleet view
 - `?preset=door&door=open&labels=1` — Pallet Mode with hydraulic door open and CAD dimensions enabled
 - `?sku=wrong` or `?hud=0` — Start in Wrong-SKU fault mode or clean HUD-free viewport
-
----
-
-## Project Structure
-
-```text
-StackPath/
-├── docs/images/                  # Live WebGL screenshots for documentation
-├── src/
-│   ├── components/
-│   │   ├── rollerSystem/         # Instanced roller rails, wooden pallets, AR projections, end stops
-│   │   ├── AmrFleet.jsx          # 7 animated AMRs with LiDAR turrets & door safety interlocks
-│   │   ├── AutomationField.jsx   # 1-acre fenced grid, instanced 72-pod matrix, trusses, charging docks
-│   │   ├── CageFrame.jsx         # 9ft structural steel safety cage & bolted base plates
-│   │   ├── CameraRig.jsx         # 6 smooth-lerp camera presets + OrbitControls integration
-│   │   ├── CartonFlowBed.jsx     # Instanced flow conveyor with retracting scissor-lift legs
-│   │   ├── StationCartonTransfer.jsx # Controlled station-to-pallet carton transfer & barcode scan
-│   │   ├── HudOverlay.jsx        # Glassmorphic WMS 10-order wave console, stepper & control dock
-│   │   ├── HydraulicDoor.jsx     # Animated front mesh door & synchronized hydraulic piston rods
-│   │   ├── Labels.jsx            # 3D CAD dimension lines & engineering callouts
-│   │   ├── MeshPanels.jsx        # Wire-mesh perimeter safety panels & side opening trim
-│   │   ├── OperatorMonitors.jsx  # Dual Zone A/B 3D telemetry monitors, Zebra printers & scanners
-│   │   ├── ProjectorBeams.jsx    # Overhead AR laser booms, volumetric beams & scan-ring pulses
-│   │   └── SafetyDetails.jsx     # Clickable 3D E-stops, animated stack lights, bollards & light curtains
-│   ├── simulation/
-│   │   ├── orderManifest.js      # 10-order multi-line wave manifest, SKU catalog & weight-sorted slots
-│   │   ├── palletPlan.js         # Re-exports lane geometry & manifest helpers
-│   │   └── useSimulation.js      # 5-stage WMS pick-to-project engine, safety interlocks & KPIs
-│   ├── utils/
-│   │   ├── sound.js              # Web Audio API synthesized station sound effects
-│   │   └── textures.js           # Procedural CanvasTextures (concrete, cardboard, wood, hazard stripes)
-│   ├── App.jsx                   # Main Three.js Canvas, lighting, shadows & keyboard shortcuts
-│   ├── main.jsx                  # React entrypoint
-│   └── styles.css                # Command-center glassmorphic HUD styling
-├── index.html
-├── package.json
-└── vite.config.js
-```
 
 ---
 
