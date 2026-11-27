@@ -8,9 +8,16 @@ function easeInOut(t) {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
 }
 
-export default function StationCartonTransfer({ pickPhase, currentTask }) {
+export default function StationCartonTransfer({
+  pickPhase,
+  currentTask,
+  isWrongSku = false,
+  showProjectors = true
+}) {
   const groupRef = useRef()
   const scanLineRef = useRef()
+  const topHighlightRef = useRef()
+  const boxMatRef = useRef()
 
   const kraftTex = useMemo(() => getCardboardTexture('kraft'), [])
   const darkKraftTex = useMemo(() => getCardboardTexture('darkKraft'), [])
@@ -39,6 +46,8 @@ export default function StationCartonTransfer({ pickPhase, currentTask }) {
         scanLineRef.current.visible = true
         scanLineRef.current.position.y = Math.sin(state.clock.elapsedTime * 20) * (slot.d * 0.4)
       }
+      if (topHighlightRef.current) topHighlightRef.current.visible = false
+      if (boxMatRef.current) boxMatRef.current.emissiveIntensity = 0
       return
     }
 
@@ -47,7 +56,6 @@ export default function StationCartonTransfer({ pickPhase, currentTask }) {
     }
 
     if (pickPhase === 'PROJECTING_TARGET') {
-      // Glide cleanly along Carton Flow Bed / side pick ledge to handoff point and wait
       const elapsed = performance.now() - stageStartedAt
       const t = easeInOut(Math.min(1, Math.max(0, elapsed / 420)))
       groupRef.current.position.set(
@@ -56,11 +64,12 @@ export default function StationCartonTransfer({ pickPhase, currentTask }) {
         bedSurfaceZ
       )
       groupRef.current.rotation.set(0, 0, 0)
+      if (topHighlightRef.current) topHighlightRef.current.visible = false
+      if (boxMatRef.current) boxMatRef.current.emissiveIntensity = 0
       return
     }
 
     if (pickPhase === 'PLACING_ON_PALLET') {
-      // Controlled 2-phase industrial placement: horizontal transfer at clearance Z, then vertical lower
       const elapsed = performance.now() - stageStartedAt
       const rawT = Math.min(1, Math.max(0, elapsed / (placeDuration || 950)))
       const safeZ = Math.max(bedSurfaceZ, endZ + 0.24)
@@ -72,6 +81,8 @@ export default function StationCartonTransfer({ pickPhase, currentTask }) {
           handoffY + (endY - handoffY) * ht,
           bedSurfaceZ + (safeZ - bedSurfaceZ) * Math.min(1, ht * 1.4)
         )
+        const startRot = slot.rotated ? -Math.PI / 2 : 0
+        groupRef.current.rotation.set(0, 0, startRot * (1 - ht))
       } else {
         const vt = easeInOut((rawT - 0.65) / 0.35)
         groupRef.current.position.set(
@@ -79,8 +90,17 @@ export default function StationCartonTransfer({ pickPhase, currentTask }) {
           endY,
           safeZ + (endZ - safeZ) * vt
         )
+        groupRef.current.rotation.set(0, 0, 0)
       }
-      groupRef.current.rotation.set(0, 0, 0)
+
+      // Highlight the TOP FACE of the product itself as it enters the overhead laser beam
+      const inLaserBeam = showProjectors && rawT >= 0.35
+      if (topHighlightRef.current) {
+        topHighlightRef.current.visible = inLaserBeam
+      }
+      if (boxMatRef.current) {
+        boxMatRef.current.emissiveIntensity = inLaserBeam ? 0.24 : 0
+      }
     }
   })
 
@@ -100,18 +120,58 @@ export default function StationCartonTransfer({ pickPhase, currentTask }) {
       : slot.variant === 'whiteBox'
         ? whiteBoxTex
         : kraftTex
+  const laserColor = isWrongSku ? '#ff1f1f' : '#39ff14'
+  const bw = slot.w - 0.01
+  const bd = slot.d - 0.01
 
   return (
     <group ref={groupRef}>
       <mesh castShadow receiveShadow>
-        <boxGeometry args={[slot.w - 0.01, slot.d - 0.01, slot.h]} />
-        <meshStandardMaterial map={tex} roughness={0.8} />
+        <boxGeometry args={[bw, bd, slot.h]} />
+        <meshStandardMaterial
+          ref={boxMatRef}
+          map={tex}
+          roughness={0.8}
+          emissive={laserColor}
+          emissiveIntensity={0}
+        />
       </mesh>
+
       {/* Active barcode laser scan line during station scan */}
       <mesh ref={scanLineRef} position={[0, 0, slot.h / 2 + 0.003]} visible={false}>
         <planeGeometry args={[slot.w * 0.9, 0.015]} />
         <meshBasicMaterial color="#ef4444" transparent opacity={0.9} blending={THREE.AdditiveBlending} />
       </mesh>
+
+      {/* Live Laser Highlight Projected Directly on the Product's Top Surface while Stacking */}
+      <group ref={topHighlightRef} position={[0, 0, slot.h / 2 + 0.003]} visible={false}>
+        <mesh>
+          <planeGeometry args={[bw, bd]} />
+          <meshBasicMaterial
+            color={laserColor}
+            transparent
+            opacity={0.28}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </mesh>
+        <mesh position={[0, bd / 2 - 0.004, 0.001]}>
+          <planeGeometry args={[bw, 0.008]} />
+          <meshBasicMaterial color={laserColor} transparent opacity={0.95} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, -bd / 2 + 0.004, 0.001]}>
+          <planeGeometry args={[bw, 0.008]} />
+          <meshBasicMaterial color={laserColor} transparent opacity={0.95} depthWrite={false} />
+        </mesh>
+        <mesh position={[-bw / 2 + 0.004, 0, 0.001]}>
+          <planeGeometry args={[0.008, bd]} />
+          <meshBasicMaterial color={laserColor} transparent opacity={0.95} depthWrite={false} />
+        </mesh>
+        <mesh position={[bw / 2 - 0.004, 0, 0.001]}>
+          <planeGeometry args={[0.008, bd]} />
+          <meshBasicMaterial color={laserColor} transparent opacity={0.95} depthWrite={false} />
+        </mesh>
+      </group>
     </group>
   )
 }

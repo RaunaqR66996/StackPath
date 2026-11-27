@@ -36,8 +36,8 @@ export const CAMERA_PRESETS = [
     id: 'door',
     key: '5',
     label: 'Hydraulics',
-    pos: [1.85, 2.35, 3.45],
-    target: [0, 1.35, 1.1]
+    pos: [3.6, 2.9, 6.4],
+    target: [0, 1.0, 0.4]
   },
   {
     id: 'pallet',

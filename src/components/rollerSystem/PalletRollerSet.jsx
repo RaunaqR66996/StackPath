@@ -16,6 +16,7 @@ export default function PalletRollerSet({
   showProjectors,
   isProjectedLane,
   projectedSlot,
+  placedFlashSlot = null,
   order,
   isDispatching
 }) {
@@ -41,6 +42,7 @@ export default function PalletRollerSet({
           showProjectors={showProjectors}
           isProjectedLane={isProjectedLane}
           projectedSlot={projectedSlot}
+          placedFlashSlot={placedFlashSlot}
           order={order}
           isDispatching={isDispatching}
           position={[

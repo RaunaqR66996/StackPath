@@ -39,13 +39,18 @@ const AmrUnit = ({
   isHeroStation = false,
   simSpeed = 1,
   eStop = false,
-  doorOpen = false
+  doorOpen = false,
+  fullPalletActive = false
 }) => {
   const groupRef = useRef()
   const lidarRef = useRef()
   const ledMatRef = useRef()
-  const progressRef = useRef(initialOffset)
-  const currentPosRef = useRef(sampleClosedLoop(waypoints, initialOffset))
+  const progressRef = useRef(
+    isHeroStation && (doorOpen || fullPalletActive) && initialOffset < 0.14
+      ? 0.14
+      : initialOffset
+  )
+  const currentPosRef = useRef(sampleClosedLoop(waypoints, progressRef.current))
 
   useFrame((state, delta) => {
     if (!groupRef.current) return
@@ -60,9 +65,20 @@ const AmrUnit = ({
       const nextProgress = progressRef.current + delta * speed * simSpeed
       const candidate = sampleClosedLoop(waypoints, nextProgress)
 
-      // Safety interlock: if Front Door is OPEN (Pallet Mode), hold hero AMRs outside the 9ft cage
-      if (isHeroStation && doorOpen && candidate.y < 2.85) {
-        isInterlocked = true
+      // Safety interlock: evacuate & hold regular tote AMRs outside cage (>= 3.4m) during Pallet Mode / FPP
+      if (isHeroStation && (doorOpen || fullPalletActive)) {
+        if (currentPosRef.current.y < 3.4) {
+          isInterlocked = true
+          currentPosRef.current = {
+            ...currentPosRef.current,
+            y: Math.min(3.5, currentPosRef.current.y + delta * 2.2)
+          }
+        } else if (candidate.y < 3.4) {
+          isInterlocked = true
+        } else {
+          progressRef.current = nextProgress
+          currentPosRef.current = candidate
+        }
       } else {
         progressRef.current = nextProgress
         currentPosRef.current = candidate
@@ -173,7 +189,12 @@ const AmrUnit = ({
   )
 }
 
-export default function AmrFleet({ simSpeed = 1, eStop = false, doorOpen = false }) {
+export default function AmrFleet({
+  simSpeed = 1,
+  eStop = false,
+  doorOpen = false,
+  fullPalletActive = false
+}) {
   const routes = useMemo(
     () => [
       // 2 Hero G2P Station-Servicing AMRs entering rear of 9ft cage
@@ -287,6 +308,7 @@ export default function AmrFleet({ simSpeed = 1, eStop = false, doorOpen = false
           simSpeed={simSpeed}
           eStop={eStop}
           doorOpen={doorOpen}
+          fullPalletActive={fullPalletActive}
         />
       ))}
     </group>

@@ -5,5 +5,6 @@ export {
   SKU_CATALOG,
   computeOrderPalletSlots,
   createInitialWaveOrders,
-  getLayerBaseOffset
+  getSkuSpec,
+  parseOutboundCsv
 } from './orderManifest'

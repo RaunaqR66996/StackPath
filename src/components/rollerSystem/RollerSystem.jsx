@@ -36,6 +36,7 @@ export default function RollerSystem({
   showProjectors,
   projectedLane = null,
   currentTask = null,
+  lastPlacedConfirm = null,
   laneOrders = [],
   dispatchingLanes = {}
 }) {
@@ -60,6 +61,9 @@ export default function RollerSystem({
         showProjectors={showProjectors}
         isProjectedLane={projectedLane === i}
         projectedSlot={projectedLane === i ? currentTask?.slot || null : null}
+        placedFlashSlot={
+          lastPlacedConfirm && lastPlacedConfirm.laneIndex === i ? lastPlacedConfirm.slot : null
+        }
         order={laneOrders[i] || null}
         isDispatching={Boolean(dispatchingLanes[i])}
       />

@@ -31,6 +31,8 @@ const DashboardUI = ({
   pickPhase = 'IDLE_AT_STATION',
   currentTask = null,
   projectedLane = null,
+  fppStage = 'INACTIVE',
+  fppOrder = null,
   isWrongSku = false,
   eStop = false,
   doorOpen = false,
@@ -39,6 +41,7 @@ const DashboardUI = ({
   const laneIdxA = side === 'left' ? 0 : 2
   const laneIdxB = side === 'left' ? 1 : 3
 
+  const isFpp = fppStage !== 'INACTIVE'
   const zoneTask =
     currentTask && (currentTask.laneIndex === laneIdxA || currentTask.laneIndex === laneIdxB)
       ? currentTask
@@ -55,20 +58,22 @@ const DashboardUI = ({
   const isZoneProjected = projectedLane === laneIdxA || projectedLane === laneIdxB
   const isFault = eStop || (isWrongSku && (isZoneProjected || activeLane === laneIdxA || activeLane === laneIdxB))
 
-  const accent = isFault ? '#ef4444' : doorOpen ? '#f59e0b' : isZoneProjected ? '#22c55e' : '#0ea5e9'
+  const accent = isFault ? '#ef4444' : isFpp || doorOpen ? '#f59e0b' : isZoneProjected ? '#22c55e' : '#0ea5e9'
   const statusText = eStop
     ? 'E-STOP HALT'
-    : isFault
-      ? 'SKU MISMATCH'
-      : doorOpen
-        ? 'PALLET MODE'
-        : isZoneProjected
-          ? `PROJECTOR ON → ${nextSlot?.slotCode || ''}`
-          : zoneTask && pickPhase === 'PICKED_AT_STATION'
-            ? 'SCANNING BOX'
-            : 'STANDBY (LASER OFF)'
+    : isFpp
+      ? 'FULL PALLET PICK'
+      : isFault
+        ? 'SKU MISMATCH'
+        : doorOpen
+          ? 'PALLET MODE'
+          : isZoneProjected
+            ? `PROJECTOR ON → ${nextSlot?.slotCode || ''}`
+            : zoneTask && pickPhase === 'PICKED_AT_STATION'
+              ? 'SCANNING BOX'
+              : 'STANDBY (LASER OFF)'
 
-  const statusColor = isFault ? '#ef4444' : doorOpen ? '#fbbf24' : isZoneProjected ? '#4ade80' : '#94a3b8'
+  const statusColor = isFault ? '#ef4444' : isFpp || doorOpen ? '#fbbf24' : isZoneProjected ? '#4ade80' : '#94a3b8'
 
   return (
     <div
@@ -110,15 +115,17 @@ const DashboardUI = ({
       <div style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ maxWidth: '235px' }}>
           <div style={{ fontSize: '12px', opacity: 0.78, textTransform: 'uppercase' }}>
-            {focusOrder ? `${focusOrder.customer}` : 'Lane Clear'}
+            {isFpp && fppOrder ? `${fppOrder.customer}` : focusOrder ? `${focusOrder.customer}` : 'Lane Clear'}
           </div>
           <div style={{ fontSize: '28px', fontWeight: 'bold', color: '#fff', lineHeight: 1.15 }}>
-            {focusOrder?.orderId || 'NO ORDER'}
+            {isFpp && fppOrder ? `#${fppOrder.orderId}` : focusOrder ? `#${focusOrder.orderId}` : 'NO ORDER'}
           </div>
           <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {nextSlot
-              ? `${nextSlot.sku} • ${nextSlot.name}`
-              : 'Ready for dispatch'}
+            {isFpp && fppOrder
+              ? `CORRIDOR ACTIVE • ${fppOrder.sku} (${fppOrder.casesPerPallet}cs)`
+              : nextSlot
+                ? `${nextSlot.sku} • ${nextSlot.label} mm`
+                : 'Ready for dispatch'}
           </div>
         </div>
         <div style={{ textAlign: 'right' }}>
@@ -141,7 +148,7 @@ const DashboardUI = ({
           return (
             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
               <span style={{ width: '96px', color: isLit ? '#4ade80' : '#94a3b8', fontWeight: 'bold' }}>
-                L{idx + 1} {ord ? ord.orderId.replace('ORD-', '#') : 'IDLE'}
+                L{idx + 1} {ord ? `#${ord.orderId}` : 'IDLE'}
               </span>
               <div style={{ flex: 1, height: '8px', background: 'rgba(255,255,255,0.12)', borderRadius: '4px', overflow: 'hidden' }}>
                 <div
@@ -371,6 +378,8 @@ export default function OperatorMonitors({
   pickPhase = 'IDLE_AT_STATION',
   currentTask = null,
   projectedLane = null,
+  fppStage = 'INACTIVE',
+  fppOrder = null,
   isWrongSku = false,
   eStop = false,
   doorOpen = false,
@@ -392,6 +401,8 @@ export default function OperatorMonitors({
     pickPhase,
     currentTask,
     projectedLane,
+    fppStage,
+    fppOrder,
     isWrongSku,
     eStop,
     doorOpen,

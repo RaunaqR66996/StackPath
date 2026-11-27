@@ -59,16 +59,17 @@ export default function CartonFlowBed({ isUp, eStop }) {
     }
   }, [wheelMatrices, axleMatrices])
 
-  useFrame((state, delta) => {
+  useFrame((_, delta) => {
     if (eStop) return
-    const targetZ = isUp ? 0.75 : 0.04
-    const targetLegScale = isUp ? 1 : 0.03
+    // When retracted, sink flush into floor pit (-0.044) so pallet jack rolls freely over it
+    const targetZ = isUp ? 0.75 : -0.044
+    const targetLegScale = isUp ? 1 : 0.01
 
     if (groupRef.current) {
-      groupRef.current.position.z += (targetZ - groupRef.current.position.z) * Math.min(1, 5 * delta)
+      groupRef.current.position.z += (targetZ - groupRef.current.position.z) * Math.min(1, 5.5 * delta)
     }
     if (legsRef.current) {
-      legsRef.current.scale.z += (targetLegScale - legsRef.current.scale.z) * Math.min(1, 5 * delta)
+      legsRef.current.scale.z += (targetLegScale - legsRef.current.scale.z) * Math.min(1, 5.5 * delta)
     }
   })
 
@@ -79,8 +80,14 @@ export default function CartonFlowBed({ isUp, eStop }) {
 
   return (
     <group position={[0, -2.85, 0]}>
+      {/* Floor Pit Recess Steel Trim */}
+      <mesh position={[0, 0, 0.002]} receiveShadow>
+        <planeGeometry args={[width + 0.14, length + 0.14]} />
+        <meshStandardMaterial color="#1e293b" roughness={0.85} metalness={0.4} />
+      </mesh>
+
       {/* Animated Carton Flow Bed */}
-      <group ref={groupRef} position={[0, 0, 0.75]}>
+      <group ref={groupRef} position={[0, 0, isUp ? 0.75 : -0.044]}>
         {/* Left & Right Side Rails */}
         <mesh position={[-width / 2 + sideRailWidth / 2, 0, 0]} castShadow receiveShadow>
           <boxGeometry args={[sideRailWidth, length, sideRailHeight]} />
@@ -92,12 +99,12 @@ export default function CartonFlowBed({ isUp, eStop }) {
         </mesh>
 
         {/* Safety Orange Guide Lip */}
-        <mesh position={[-width / 2 + 0.01, 0, sideRailHeight / 2 + 0.01]}>
-          <boxGeometry args={[0.015, length, 0.02]} />
+        <mesh position={[-width / 2 + 0.01, 0, sideRailHeight / 2 + 0.006]}>
+          <boxGeometry args={[0.015, length, 0.012]} />
           <meshStandardMaterial color="#ea580c" roughness={0.5} />
         </mesh>
-        <mesh position={[width / 2 - 0.01, 0, sideRailHeight / 2 + 0.01]}>
-          <boxGeometry args={[0.015, length, 0.02]} />
+        <mesh position={[width / 2 - 0.01, 0, sideRailHeight / 2 + 0.006]}>
+          <boxGeometry args={[0.015, length, 0.012]} />
           <meshStandardMaterial color="#ea580c" roughness={0.5} />
         </mesh>
 
@@ -123,7 +130,7 @@ export default function CartonFlowBed({ isUp, eStop }) {
       </group>
 
       {/* Retractable Telescoping Support Legs & Cross-Bracing */}
-      <group ref={legsRef}>
+      <group ref={legsRef} scale={[1, 1, isUp ? 1 : 0.01]}>
         {[
           [-insetX, insetY],
           [insetX, insetY],

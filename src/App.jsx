@@ -13,6 +13,7 @@ import ProjectorBeams from './components/ProjectorBeams'
 import OperatorMonitors from './components/OperatorMonitors'
 import AutomationField from './components/AutomationField'
 import AmrFleet from './components/AmrFleet'
+import FullPalletSimulation from './components/FullPalletSimulation'
 import StationCartonTransfer from './components/StationCartonTransfer'
 import CameraRig, { CAMERA_PRESETS } from './components/CameraRig'
 import HudOverlay from './components/HudOverlay'
@@ -67,6 +68,9 @@ export default function App() {
         sim.setSimRunning((r) => !r)
       } else if (e.key === 'd' || e.key === 'D') {
         sim.toggleDoor()
+      } else if (e.key === 'f' || e.key === 'F') {
+        if (sim.fppStage !== 'INACTIVE') sim.cancelFullPalletPick()
+        else sim.startFullPalletPick()
       } else if (e.key === 'e' || e.key === 'E') {
         sim.toggleEStop()
       } else if (e.key === 'l' || e.key === 'L') {
@@ -174,6 +178,8 @@ export default function App() {
           {sim.showProjectors && (
             <ProjectorBeams
               projectedLane={sim.projectedLane}
+              projectedSlot={sim.projectedLane !== null ? sim.currentTask?.slot || null : null}
+              pickPhase={sim.pickPhase}
               isWrongSku={sim.isWrongSku}
               eStop={sim.eStop}
             />
@@ -185,6 +191,8 @@ export default function App() {
             pickPhase={sim.pickPhase}
             currentTask={sim.currentTask}
             projectedLane={sim.projectedLane}
+            fppStage={sim.fppStage}
+            fppOrder={sim.fppOrder}
             isWrongSku={sim.isWrongSku}
             eStop={sim.eStop}
             doorOpen={sim.doorOpen}
@@ -198,12 +206,23 @@ export default function App() {
               simSpeed={sim.simSpeed}
               eStop={sim.eStop}
               doorOpen={sim.doorOpen}
+              fullPalletActive={sim.fppStage !== 'INACTIVE'}
             />
           )}
+
+          <FullPalletSimulation
+            fppStage={sim.fppStage}
+            fppStageStartedAt={sim.fppStageStartedAt}
+            fppStageDuration={sim.fppStageDuration}
+            fppOrder={sim.fppOrder}
+            eStop={sim.eStop}
+          />
 
           <StationCartonTransfer
             pickPhase={sim.pickPhase}
             currentTask={sim.currentTask}
+            isWrongSku={sim.isWrongSku}
+            showProjectors={sim.showProjectors}
           />
 
           <RollerSystem
@@ -216,6 +235,7 @@ export default function App() {
             showProjectors={sim.showProjectors}
             projectedLane={sim.projectedLane}
             currentTask={sim.currentTask}
+            lastPlacedConfirm={sim.lastPlacedConfirm}
             laneOrders={sim.laneOrders}
             dispatchingLanes={sim.dispatchingLanes}
           />

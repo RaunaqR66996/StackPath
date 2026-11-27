@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { createInitialWaveOrders } from './orderManifest'
+import { FULL_PALLET_ORDERS, createInitialWaveOrders, parseOutboundCsv } from './orderManifest'
 import {
   playFaultAlarm,
   playHydraulicWhoosh,
@@ -11,18 +11,47 @@ function formatTime() {
   return new Date().toTimeString().slice(0, 8)
 }
 
+const FPP_QUERY_MAP = {
+  deliver: 'FPP_AMR_DELIVERING',
+  prep: 'FPP_INTERLOCK_PREP',
+  open: 'FPP_DOOR_OPENING',
+  enter: 'FPP_JACK_ENTERING',
+  lift: 'FPP_LIFTING_PALLET',
+  extract: 'FPP_EXTRACTING_PALLET',
+  reset: 'FPP_RESETTING_STATION'
+}
+
+const FPP_STAGE_BASE_MS = {
+  FPP_AMR_DELIVERING: 3200,
+  FPP_INTERLOCK_PREP: 1200,
+  FPP_DOOR_OPENING: 1500,
+  FPP_JACK_ENTERING: 2400,
+  FPP_LIFTING_PALLET: 1000,
+  FPP_EXTRACTING_PALLET: 3200,
+  FPP_RESETTING_STATION: 1800
+}
+
 function getInitialQueryState() {
   if (typeof window === 'undefined') return {}
   const params = new URLSearchParams(window.location.search)
   const lightParam = params.get('light')
   const light = lightParam === 'on' || lightParam === 'dim' || lightParam === 'off' ? lightParam : 'on'
-  const door = params.get('door') === 'open'
+  const fppParam = params.get('fpp')
+  const fppStage = FPP_QUERY_MAP[fppParam] || 'INACTIVE'
+  const fppNeedsDoorOpen =
+    fppStage === 'FPP_DOOR_OPENING' ||
+    fppStage === 'FPP_JACK_ENTERING' ||
+    fppStage === 'FPP_LIFTING_PALLET' ||
+    fppStage === 'FPP_EXTRACTING_PALLET'
+  const fppNeedsBedRetract = fppNeedsDoorOpen || fppStage === 'FPP_INTERLOCK_PREP'
+  const door = fppStage !== 'INACTIVE' ? fppNeedsDoorOpen : params.get('door') === 'open'
+  const bedUp = fppStage !== 'INACTIVE' ? !fppNeedsBedRetract : !door
   const labels = params.get('labels') === '1' || params.get('labels') === 'true'
   const sku = params.get('sku') === 'wrong'
   const hud = !(params.get('hud') === '0' || params.get('hud') === 'false')
   const paused = params.get('paused') === '1' || params.get('paused') === 'true'
   const phase = params.get('phase')
-  return { light, door, labels, sku, hud, paused, phase }
+  return { light, door, bedUp, labels, sku, hud, paused, phase, fppStage }
 }
 
 export function useSimulation() {
@@ -30,7 +59,7 @@ export function useSimulation() {
   const initialOrders = useMemo(() => createInitialWaveOrders(), [])
 
   const initialProjectTask = useMemo(() => {
-    if (initial.phase !== 'project') return null
+    if (initial.phase !== 'project' || initial.fppStage !== 'INACTIVE') return null
     const ord = initialOrders[1] // Lane 2 (Front Left) — great hero visibility
     const slot = ord?.slots?.[ord.placedCount]
     if (!ord || !slot) return null
@@ -43,7 +72,7 @@ export function useSimulation() {
       stageStartedAt: performance.now(),
       placeDuration: 950
     }
-  }, [initial.phase, initialOrders])
+  }, [initial.fppStage, initial.phase, initialOrders])
 
   const [simRunning, setSimRunning] = useState(!initial.paused)
   const [simSpeed, setSimSpeed] = useState(1)
@@ -53,7 +82,18 @@ export function useSimulation() {
   const [eStop, setEStop] = useState(false)
   const [isWrongSku, setIsWrongSku] = useState(Boolean(initial.sku))
   const [doorOpen, setDoorOpen] = useState(Boolean(initial.door))
-  const [cartonFlowUp, setCartonFlowUp] = useState(!initial.door)
+  const [cartonFlowUp, setCartonFlowUp] = useState(
+    initial.bedUp !== undefined ? initial.bedUp : !initial.door
+  )
+
+  // Full Pallet Pick State
+  const [fppStage, setFppStage] = useState(initial.fppStage || 'INACTIVE')
+  const [fppStageStartedAt, setFppStageStartedAt] = useState(() => performance.now())
+  const [fppStageDuration, setFppStageDuration] = useState(
+    FPP_STAGE_BASE_MS[initial.fppStage] || 2400
+  )
+  const [fppOrderIndex, setFppOrderIndex] = useState(0)
+  const [fullPalletsPicked, setFullPalletsPicked] = useState(0)
 
   // Visual Layers
   const [lightMode, setLightMode] = useState(initial.light || 'on')
@@ -67,12 +107,9 @@ export function useSimulation() {
 
   // 10-Order Wave & 5-Stage Authentic WMS Pick State
   const [orders, setOrders] = useState(initialOrders)
-  const [laneOrderMap, setLaneOrderMap] = useState([
-    'ORD-1001',
-    'ORD-1002',
-    'ORD-1003',
-    'ORD-1004'
-  ])
+  const [laneOrderMap, setLaneOrderMap] = useState(() =>
+    initialOrders.slice(0, 4).map((o) => o?.orderId || null)
+  )
   const [activeLane, setActiveLane] = useState(initialProjectTask ? 1 : 0)
   const [pickPhase, setPickPhase] = useState(
     initialProjectTask ? 'PROJECTING_TARGET' : 'IDLE_AT_STATION'
@@ -81,6 +118,7 @@ export function useSimulation() {
   const [projectedLane, setProjectedLane] = useState(initialProjectTask ? 1 : null)
   const [dispatchingLanes, setDispatchingLanes] = useState({})
   const [lastPickAt, setLastPickAt] = useState(0)
+  const [lastPlacedConfirm, setLastPlacedConfirm] = useState(null)
 
   // KPIs & Telemetry
   const [totalPicks, setTotalPicks] = useState(() =>
@@ -329,6 +367,10 @@ export function useSimulation() {
       )
 
       setTotalPicks((p) => p + 1)
+      setLastPlacedConfirm({ laneIndex, slot, at: Date.now() })
+      scheduleTimer(() => {
+        setLastPlacedConfirm((curr) => (curr && curr.slot === slot ? null : curr))
+      }, 600)
       setCurrentTask(null)
       setProjectedLane(null) // Projector turns OFF once placed!
       setPickPhase('IDLE_AT_STATION')
@@ -350,9 +392,9 @@ export function useSimulation() {
     return true
   }, [dispatchLane, doorOpen, eStop, isWrongSku, pushEvent, scheduleTimer, simSpeed])
 
-  // Automated WMS pacing loop
+  // Automated WMS pacing loop (paused during Full Pallet Pick)
   useEffect(() => {
-    if (!simRunning || eStop || isWrongSku || doorOpen) return undefined
+    if (!simRunning || eStop || isWrongSku || doorOpen || fppStage !== 'INACTIVE') return undefined
 
     if (pickPhase === 'IDLE_AT_STATION') {
       const id = scheduleTimer(() => {
@@ -375,17 +417,114 @@ export function useSimulation() {
     eStop,
     isWrongSku,
     doorOpen,
+    fppStage,
     pickPhase,
     pickNextBox,
     confirmPlacement,
     scheduleTimer
   ])
 
+  const fppOrder = FULL_PALLET_ORDERS[fppOrderIndex % FULL_PALLET_ORDERS.length]
+
+  const enterFppStage = useCallback(
+    (nextStage) => {
+      const dur = Math.max(450, Math.round((FPP_STAGE_BASE_MS[nextStage] || 1800) / simSpeed))
+      setFppStage(nextStage)
+      setFppStageStartedAt(performance.now())
+      setFppStageDuration(dur)
+    },
+    [simSpeed]
+  )
+
+  const startFullPalletPick = useCallback(() => {
+    if (eStop) {
+      pushEvent('SAFE', 'Cannot start Full Pallet Pick while E-Stop is active', 'warn')
+      return false
+    }
+    clearScheduledTimers()
+    setCurrentTask(null)
+    setProjectedLane(null)
+    setIsWrongSku(false)
+    if (pickPhaseRef.current !== 'WAVE_COMPLETE') {
+      setPickPhase('IDLE_AT_STATION')
+    }
+    setDoorOpen(false)
+    setCartonFlowUp(true)
+
+    const bulk = FULL_PALLET_ORDERS[fppOrderIndex % FULL_PALLET_ORDERS.length]
+    enterFppStage('FPP_AMR_DELIVERING')
+    pushEvent('FPP', `Full Pallet #${bulk.orderId} (${bulk.sku} × ${bulk.casesPerPallet}cs) — AMR delivering`, 'warn')
+    return true
+  }, [clearScheduledTimers, eStop, enterFppStage, fppOrderIndex, pushEvent])
+
+  const cancelFullPalletPick = useCallback(() => {
+    clearScheduledTimers()
+    setFppStage('INACTIVE')
+    setDoorOpen(false)
+    setCartonFlowUp(true)
+    pushEvent('FPP', 'Full Pallet Pick cancelled — Returning to Pick Mode', 'info')
+  }, [clearScheduledTimers, pushEvent])
+
+  // Automated 7-Stage Full Pallet Pick Orchestrator
+  useEffect(() => {
+    if (fppStage === 'INACTIVE' || eStop || initial.paused) return undefined
+
+    const id = scheduleTimer(() => {
+      if (fppStage === 'FPP_AMR_DELIVERING') {
+        setCartonFlowUp(false)
+        playHydraulicWhoosh(soundEnabled)
+        pushEvent('FPP', 'Carton Flow Bed retracted flush into floor pit', 'info')
+        enterFppStage('FPP_INTERLOCK_PREP')
+      } else if (fppStage === 'FPP_INTERLOCK_PREP') {
+        setDoorOpen(true)
+        playHydraulicWhoosh(soundEnabled)
+        pushEvent('FPP', 'Hydraulic Front Door OPEN (2.0 m clearance)', 'warn')
+        enterFppStage('FPP_DOOR_OPENING')
+      } else if (fppStage === 'FPP_DOOR_OPENING') {
+        pushEvent('FPP', 'Electric Pallet Jack entering central 2.2 m corridor', 'info')
+        enterFppStage('FPP_JACK_ENTERING')
+      } else if (fppStage === 'FPP_JACK_ENTERING') {
+        playScanBeep(soundEnabled)
+        playHydraulicWhoosh(soundEnabled)
+        pushEvent('FPP', `SSCC scanned — Lifting full pallet #${fppOrder.orderId}`, 'info')
+        enterFppStage('FPP_LIFTING_PALLET')
+      } else if (fppStage === 'FPP_LIFTING_PALLET') {
+        pushEvent('FPP', 'Extracting full pallet through front door to LTL staging', 'warn')
+        enterFppStage('FPP_EXTRACTING_PALLET')
+      } else if (fppStage === 'FPP_EXTRACTING_PALLET') {
+        playPalletDispatch(soundEnabled)
+        playHydraulicWhoosh(soundEnabled)
+        setFullPalletsPicked((c) => c + 1)
+        setCompletedPallets((c) => c + 1)
+        setDoorOpen(false)
+        setCartonFlowUp(true)
+        pushEvent('FPP', `Full Pallet #${fppOrder.orderId} dispatched — Closing door`, 'success')
+        enterFppStage('FPP_RESETTING_STATION')
+      } else if (fppStage === 'FPP_RESETTING_STATION') {
+        setFppStage('INACTIVE')
+        setFppOrderIndex((idx) => (idx + 1) % FULL_PALLET_ORDERS.length)
+        pushEvent('SYS', 'Station locked in Pick Mode — Resuming case picking', 'success')
+      }
+    }, fppStageDuration)
+
+    return () => clearTimeout(id)
+  }, [
+    eStop,
+    enterFppStage,
+    fppOrder.orderId,
+    fppStage,
+    fppStageDuration,
+    initial.paused,
+    pushEvent,
+    scheduleTimer,
+    soundEnabled
+  ])
+
   const restartWave = useCallback(() => {
     clearScheduledTimers()
     const fresh = createInitialWaveOrders()
     setOrders(fresh)
-    setLaneOrderMap(['ORD-1001', 'ORD-1002', 'ORD-1003', 'ORD-1004'])
+    setLaneOrderMap(fresh.slice(0, 4).map((o) => o?.orderId || null))
     setActiveLane(0)
     setCurrentTask(null)
     setProjectedLane(null)
@@ -394,8 +533,32 @@ export function useSimulation() {
     setIsWrongSku(false)
     setTotalPicks(fresh.reduce((s, o) => s + o.placedCount, 0))
     setCompletedPallets(0)
-    pushEvent('WMS', 'Wave #01 reset: 10 orders ready — Projectors STANDBY', 'info')
+    pushEvent('WMS', 'Wave #01 reset: 10 outbound HP LTL orders queued', 'info')
   }, [clearScheduledTimers, pushEvent])
+
+  const loadCsvOrders = useCallback(
+    (csvText) => {
+      const parsed = parseOutboundCsv(csvText)
+      if (!parsed || parsed.length === 0) {
+        pushEvent('WMS', 'Could not find multi-SKU LTL orders in uploaded CSV', 'warn')
+        return false
+      }
+      clearScheduledTimers()
+      setOrders(parsed)
+      setLaneOrderMap([0, 1, 2, 3].map((i) => parsed[i]?.orderId || null))
+      setActiveLane(0)
+      setCurrentTask(null)
+      setProjectedLane(null)
+      setDispatchingLanes({})
+      setPickPhase('IDLE_AT_STATION')
+      setIsWrongSku(false)
+      setTotalPicks(0)
+      setCompletedPallets(0)
+      pushEvent('WMS', `Imported ${parsed.length} outbound orders from CSV`, 'success')
+      return true
+    },
+    [clearScheduledTimers, pushEvent]
+  )
 
   const toggleEStop = useCallback(() => {
     setEStop((prev) => {
@@ -504,6 +667,7 @@ export function useSimulation() {
       totalOrdersCount: orders.length,
       totalPicks,
       completedPallets,
+      fullPalletsPicked,
       picksPerHour,
       avgFillPct,
       accuracyPct,
@@ -514,6 +678,7 @@ export function useSimulation() {
     completedPallets,
     doorOpen,
     eStop,
+    fullPalletsPicked,
     isWrongSku,
     laneOrders,
     orders,
@@ -526,6 +691,18 @@ export function useSimulation() {
 
   const systemStatus = useMemo(() => {
     if (eStop) return { label: 'E-STOP ACTIVE', tone: 'error' }
+    if (fppStage !== 'INACTIVE') {
+      const fppLabels = {
+        FPP_AMR_DELIVERING: 'FPP: AMR DELIVERING',
+        FPP_INTERLOCK_PREP: 'FPP: BED RETRACTING',
+        FPP_DOOR_OPENING: 'FPP: DOOR OPENING',
+        FPP_JACK_ENTERING: 'FPP: JACK ENTERING',
+        FPP_LIFTING_PALLET: 'FPP: LIFTING PALLET',
+        FPP_EXTRACTING_PALLET: 'FPP: EXTRACTING',
+        FPP_RESETTING_STATION: 'FPP: RESETTING'
+      }
+      return { label: fppLabels[fppStage] || 'FULL PALLET PICK', tone: 'warn' }
+    }
     if (isWrongSku) return { label: 'SKU MISMATCH', tone: 'error' }
     if (doorOpen) return { label: 'PALLET MODE', tone: 'warn' }
     if (pickPhase === 'WAVE_COMPLETE') return { label: 'WAVE COMPLETE', tone: 'success' }
@@ -576,6 +753,12 @@ export function useSimulation() {
     projectedLane,
     dispatchingLanes,
     lastPickAt,
+    lastPlacedConfirm,
+    fppStage,
+    fppStageStartedAt,
+    fppStageDuration,
+    fppOrder,
+    fullPalletsPicked,
     kpis,
     systemStatus,
     events,
@@ -584,6 +767,9 @@ export function useSimulation() {
     confirmPlacement,
     dispatchLane,
     restartWave,
+    loadCsvOrders,
+    startFullPalletPick,
+    cancelFullPalletPick,
     toggleEStop,
     triggerWrongSku,
     toggleDoor,

@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { LANE_CONFIG } from '../simulation/orderManifest'
 import { CAMERA_PRESETS } from './CameraRig'
 
@@ -9,7 +9,8 @@ export default function HudOverlay({
 }) {
   const [drawerOpen, setDrawerOpen] = useState(true)
   const [activeTab, setActiveTab] = useState('orders') // 'orders' | 'station'
-  const [expandedOrderId, setExpandedOrderId] = useState('ORD-1002')
+  const [expandedOrderId, setExpandedOrderId] = useState('7417606')
+  const fileInputRef = useRef(null)
 
   const {
     simRunning,
@@ -46,6 +47,9 @@ export default function HudOverlay({
     currentTask,
     projectedLane,
     dispatchingLanes,
+    fppStage,
+    fppOrder,
+    fullPalletsPicked,
     kpis,
     systemStatus,
     events,
@@ -53,6 +57,9 @@ export default function HudOverlay({
     confirmPlacement,
     dispatchLane,
     restartWave,
+    loadCsvOrders,
+    startFullPalletPick,
+    cancelFullPalletPick,
     toggleEStop,
     triggerWrongSku,
     toggleDoor,
@@ -122,48 +129,115 @@ export default function HudOverlay({
           </div>
         </div>
 
-        {/* Live Pick -> Scan -> AR Projector Strip */}
-        <div className="pick-stepper glass-card">
-          <div className="stepper-top">
-            <span className="stepper-order">
-              {activeTaskOrder ? `${activeTaskOrder.orderId} • ${activeTaskOrder.customer}` : 'Wave Complete'}
-            </span>
-            {activeSlot && (
-              <span className="stepper-sku">
-                L{activeSlot.lineIndex + 1}: {activeSlot.name} ({activeSlot.sku}) [{activeSlot.lineUnitNum}/{activeSlot.lineQty}]
+        {/* Live Pick -> Scan -> AR Projector Strip (or Full Pallet Pick Stepper) */}
+        {fppStage !== 'INACTIVE' ? (
+          <div className="pick-stepper fpp glass-card">
+            <div className="stepper-top">
+              <span className="stepper-order">
+                FULL PALLET #{fppOrder?.orderId} • {fppOrder?.customer}
               </span>
-            )}
-          </div>
-          <div className="stepper-pills">
-            <span
-              className={`step-chip ${
-                pickPhase === 'IDLE_AT_STATION' || pickPhase === 'PICKED_AT_STATION' ? 'active' : 'done'
-              }`}
-            >
-              1. Pick &amp; Scan Box
-            </span>
-            <span className="step-arrow">→</span>
-            <span
-              className={`step-chip ${
-                pickPhase === 'PROJECTING_TARGET'
-                  ? isWrongSku
-                    ? 'error'
-                    : 'lit'
-                  : pickPhase === 'PLACING_ON_PALLET'
-                    ? 'done'
+              <span className="stepper-sku">
+                {fppOrder?.sku} • {fppOrder?.casesPerPallet} cs ({fppOrder?.totalWeightKg}kg)
+              </span>
+            </div>
+            <div className="stepper-pills">
+              <span className={`step-chip ${fppStage === 'FPP_AMR_DELIVERING' ? 'active' : 'done'}`}>
+                1. AMR Delivery
+              </span>
+              <span className="step-arrow">→</span>
+              <span
+                className={`step-chip ${
+                  fppStage === 'FPP_INTERLOCK_PREP'
+                    ? 'active'
+                    : fppStage !== 'FPP_AMR_DELIVERING'
+                      ? 'done'
+                      : ''
+                }`}
+              >
+                2. Floor Bed Retract
+              </span>
+              <span className="step-arrow">→</span>
+              <span
+                className={`step-chip ${
+                  fppStage === 'FPP_DOOR_OPENING'
+                    ? 'active'
+                    : fppStage === 'FPP_JACK_ENTERING' ||
+                        fppStage === 'FPP_LIFTING_PALLET' ||
+                        fppStage === 'FPP_EXTRACTING_PALLET' ||
+                        fppStage === 'FPP_RESETTING_STATION'
+                      ? 'done'
+                      : ''
+                }`}
+              >
+                3. Hydraulic Door
+              </span>
+              <span className="step-arrow">→</span>
+              <span
+                className={`step-chip ${
+                  fppStage === 'FPP_JACK_ENTERING' || fppStage === 'FPP_LIFTING_PALLET'
+                    ? 'active'
+                    : fppStage === 'FPP_EXTRACTING_PALLET' || fppStage === 'FPP_RESETTING_STATION'
+                      ? 'done'
+                      : ''
+                }`}
+              >
+                4. Jack Entry &amp; Lift
+              </span>
+              <span className="step-arrow">→</span>
+              <span
+                className={`step-chip ${
+                  fppStage === 'FPP_EXTRACTING_PALLET' || fppStage === 'FPP_RESETTING_STATION'
+                    ? 'lit'
                     : ''
-              }`}
-            >
-              {projectedLane !== null && activeSlot
-                ? `2. Projector ON → L${projectedLane + 1} [${activeSlot.slotCode}]`
-                : '2. Projector Standby (OFF)'}
-            </span>
-            <span className="step-arrow">→</span>
-            <span className={`step-chip ${pickPhase === 'PLACING_ON_PALLET' ? 'lit' : ''}`}>
-              3. Place on Pallet
-            </span>
+                }`}
+              >
+                5. Extract &amp; Reset
+              </span>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="pick-stepper glass-card">
+            <div className="stepper-top">
+              <span className="stepper-order">
+                {activeTaskOrder ? `#${activeTaskOrder.orderId} • ${activeTaskOrder.customer}` : 'Wave Complete'}
+              </span>
+              {activeSlot && (
+                <span className="stepper-sku">
+                  {activeSlot.sku} • {activeSlot.label} mm ({activeSlot.weightKg}kg) [{activeSlot.lineUnitNum}/{activeSlot.lineQty}]
+                </span>
+              )}
+            </div>
+            <div className="stepper-pills">
+              <span
+                className={`step-chip ${
+                  pickPhase === 'IDLE_AT_STATION' || pickPhase === 'PICKED_AT_STATION' ? 'active' : 'done'
+                }`}
+              >
+                1. Pick &amp; Scan Box
+              </span>
+              <span className="step-arrow">→</span>
+              <span
+                className={`step-chip ${
+                  pickPhase === 'PROJECTING_TARGET'
+                    ? isWrongSku
+                      ? 'error'
+                      : 'lit'
+                    : pickPhase === 'PLACING_ON_PALLET'
+                      ? 'done'
+                      : ''
+                }`}
+              >
+                {projectedLane !== null && activeSlot
+                  ? `2. Projector ON → L${projectedLane + 1} [${activeSlot.slotCode}]`
+                  : '2. Projector Standby (OFF)'}
+              </span>
+              <span className="step-arrow">→</span>
+              <span className={`step-chip ${pickPhase === 'PLACING_ON_PALLET' ? 'lit' : ''}`}>
+                3. Place on Pallet
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Right Collapsible WMS Wave & Station Inspector */}
@@ -201,8 +275,31 @@ export default function HudOverlay({
         {drawerOpen && activeTab === 'orders' && (
           <div className="drawer-body">
             <div className="section-label-row">
-              <span className="section-label">10-ORDER CUSTOMER WAVE</span>
-              <button className="mini-link" onClick={restartWave}>Replay Wave</button>
+              <span className="section-label">HP OUTBOUND WAVE ({orders.length})</span>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".csv"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    if (!file) return
+                    const reader = new FileReader()
+                    reader.onload = () => {
+                      if (typeof reader.result === 'string') {
+                        loadCsvOrders(reader.result)
+                      }
+                    }
+                    reader.readAsText(file)
+                    e.target.value = ''
+                  }}
+                />
+                <button className="mini-link" onClick={() => fileInputRef.current?.click()}>
+                  Load CSV
+                </button>
+                <button className="mini-link" onClick={restartWave}>Replay</button>
+              </div>
             </div>
 
             <div className="order-wave-list">
@@ -229,8 +326,8 @@ export default function HudOverlay({
                   >
                     <div className="order-card-head">
                       <div className="order-id-wrap">
-                        <span className="order-id">{ord.orderId}</span>
-                        <span className={`prio-tag ${ord.priority.toLowerCase()}`}>{ord.priority}</span>
+                        <span className="order-id">#{ord.orderId}</span>
+                        <span className="prio-tag standard">{ord.priority}</span>
                       </div>
                       <span className={`order-badge ${ord.status.toLowerCase()}`}>{statusBadge}</span>
                     </div>
@@ -238,7 +335,7 @@ export default function HudOverlay({
                     <div className="order-cust-row">
                       <span className="order-cust">{ord.customer}</span>
                       <span className="order-cnt">
-                        {ord.placedCount}/{ord.totalQty} ({ord.lines.length} lines)
+                        {ord.placedCount}/{ord.totalQty} cs ({ord.lines.length} SKUs)
                       </span>
                     </div>
 
@@ -262,12 +359,12 @@ export default function HudOverlay({
                                 isLineActive ? 'active' : ''
                               }`}
                             >
-                              <span className="ol-name">
+                              <span className="ol-name" title={`${ln.name} (${ln.label} mm, ${ln.weightKg} kg)`}>
                                 {lineDone ? '✓ ' : isLineActive ? '▸ ' : ''}
-                                {ln.name}
+                                {ln.sku} • {ln.label}mm
                               </span>
                               <span className="ol-meta">
-                                {ln.sku} • {ln.pickedQty}/{ln.qty}
+                                {ln.weightKg}kg • {ln.pickedQty}/{ln.qty}cs
                               </span>
                             </div>
                           )
@@ -283,6 +380,24 @@ export default function HudOverlay({
 
         {drawerOpen && activeTab === 'station' && (
           <div className="drawer-body">
+            <section className="drawer-section">
+              <div className="section-label-row">
+                <span className="section-label">FULL PALLET PICK (BULK LTL)</span>
+                <span className="lane-meta">{fullPalletsPicked} extracted</span>
+              </div>
+              <button
+                className={`hud-btn ${fppStage !== 'INACTIVE' ? 'amber' : ''}`}
+                onClick={fppStage !== 'INACTIVE' ? cancelFullPalletPick : startFullPalletPick}
+              >
+                <span>
+                  {fppStage !== 'INACTIVE'
+                    ? `Cancel #${fppOrder?.orderId}`
+                    : `Run #${fppOrder?.orderId} (${fppOrder?.sku})`}
+                </span>
+                <strong>{fppStage !== 'INACTIVE' ? 'ACTIVE' : 'START (F)'}</strong>
+              </button>
+            </section>
+
             <section className="drawer-section">
               <div className="section-label">ACTUATORS &amp; LIGHTING</div>
               <div className="btn-stack">
@@ -462,6 +577,14 @@ export default function HudOverlay({
 
           <button className="dock-btn" onClick={cycleSpeed} title="Cycle Simulation Speed">
             {simSpeed}×
+          </button>
+          <button
+            className={`dock-btn ${fppStage !== 'INACTIVE' ? 'active' : 'fpp-btn'}`}
+            onClick={fppStage !== 'INACTIVE' ? cancelFullPalletPick : startFullPalletPick}
+            disabled={eStop}
+            title="Full Pallet Pick Sequence (F)"
+          >
+            {fppStage !== 'INACTIVE' ? '◼ Stop Full Pallet' : 'Full Pallet Pick'}
           </button>
         </div>
 

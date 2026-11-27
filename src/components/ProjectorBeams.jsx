@@ -1,16 +1,19 @@
-import React, { useMemo, useRef } from 'react'
+import React, { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { Line } from '@react-three/drei'
 import * as THREE from 'three'
+import { PALLET_TOP_SURFACE_Z } from '../simulation/orderManifest'
 
 const ProjectorBoom = ({
   mountPoint,
   targetPoint,
   supportPoint,
   isLit,
-  isFault
+  isFault,
+  projectedSlot,
+  pickPhase
 }) => {
   const beamMatRef = useRef()
-  const scanRingRef = useRef()
 
   const start = new THREE.Vector3(...mountPoint)
   const target = new THREE.Vector3(targetPoint[0], targetPoint[1], mountPoint[2])
@@ -25,36 +28,82 @@ const ProjectorBoom = ({
   const crossAngle = Math.atan2(target.y - support.y, target.x - support.x)
 
   const lightTarget = useMemo(() => new THREE.Object3D(), [])
-
   const lightColor = isFault ? '#ff1f1f' : isLit ? '#39ff14' : '#14532d'
+
+  const slotDx = isLit && projectedSlot ? projectedSlot.x : 0
+  const slotDy = isLit && projectedSlot ? projectedSlot.y : 0
+  const slotHw = isLit && projectedSlot ? projectedSlot.w / 2 : 0.15
+  const slotHd = isLit && projectedSlot ? projectedSlot.d / 2 : 0.15
+  // During PLACING_ON_PALLET, terminate laser rays directly onto the top face of the stacking product itself!
+  const placingExtraH =
+    isLit && projectedSlot && pickPhase === 'PLACING_ON_PALLET' ? projectedSlot.h : 0
+  const slotSurfaceZ =
+    PALLET_TOP_SURFACE_Z + (isLit && projectedSlot ? projectedSlot.layerBaseRelZ : 0) + placingExtraH
+  const dz = slotSurfaceZ - mountPoint[2]
+  const lensZ = -0.09
+
+  // Dynamic razor-tight spotlight cone matched strictly to the single target box footprint
+  const boxRadius = Math.hypot(slotHw, slotHd)
+  const tightAngle = Math.min(
+    0.11,
+    Math.max(0.035, Math.atan((boxRadius * 0.92) / Math.max(0.5, Math.abs(dz))))
+  )
+
+  const pyramidGeom = useMemo(() => {
+    const geom = new THREE.BufferGeometry()
+    const apex = [0, 0, lensZ]
+    const c1 = [slotDx - slotHw, slotDy - slotHd, dz]
+    const c2 = [slotDx + slotHw, slotDy - slotHd, dz]
+    const c3 = [slotDx + slotHw, slotDy + slotHd, dz]
+    const c4 = [slotDx - slotHw, slotDy + slotHd, dz]
+
+    const vertices = new Float32Array([
+      ...apex, ...c1, ...c2,
+      ...apex, ...c2, ...c3,
+      ...apex, ...c3, ...c4,
+      ...apex, ...c4, ...c1
+    ])
+    geom.setAttribute('position', new THREE.BufferAttribute(vertices, 3))
+    geom.computeVertexNormals()
+    return geom
+  }, [slotDx, slotDy, slotHw, slotHd, dz])
+
+  useEffect(() => {
+    return () => {
+      pyramidGeom.dispose()
+    }
+  }, [pyramidGeom])
+
+  const cornerRays = useMemo(() => {
+    const apex = [0, 0, lensZ]
+    return [
+      [apex, [slotDx - slotHw, slotDy - slotHd, dz]],
+      [apex, [slotDx + slotHw, slotDy - slotHd, dz]],
+      [apex, [slotDx + slotHw, slotDy + slotHd, dz]],
+      [apex, [slotDx - slotHw, slotDy + slotHd, dz]]
+    ]
+  }, [slotDx, slotDy, slotHw, slotHd, dz])
 
   useFrame((state) => {
     const t = state.clock.elapsedTime
     if (beamMatRef.current) {
       if (isFault) {
-        beamMatRef.current.opacity = 0.1 + 0.09 * Math.abs(Math.sin(t * 8))
+        beamMatRef.current.opacity = 0.09 + 0.08 * Math.abs(Math.sin(t * 8))
       } else if (isLit) {
-        beamMatRef.current.opacity = 0.13 + 0.03 * Math.sin(t * 4)
+        beamMatRef.current.opacity = 0.09 + 0.03 * Math.sin(t * 4)
       } else {
         beamMatRef.current.opacity = 0
-      }
-    }
-    if (scanRingRef.current) {
-      if (isLit && !isFault) {
-        const phase = (t * 0.95) % 1
-        scanRingRef.current.position.z = -0.32 - phase * (mountPoint[2] - 0.72)
-        const s = 0.22 + phase * 0.78
-        scanRingRef.current.scale.set(s, s, 1)
-        scanRingRef.current.visible = true
-      } else {
-        scanRingRef.current.visible = false
       }
     }
   })
 
   return (
     <group>
-      <primitive object={lightTarget} position={[targetPoint[0], targetPoint[1], 0.25]} />
+      {/* Aim SpotLight strictly at the single target box footprint center */}
+      <primitive
+        object={lightTarget}
+        position={[targetPoint[0] + slotDx, targetPoint[1] + slotDy, slotSurfaceZ]}
+      />
 
       {/* Main Horizontal Boom */}
       <mesh position={midPoint} rotation={[0, 0, angle]} castShadow>
@@ -86,92 +135,92 @@ const ProjectorBoom = ({
         <meshStandardMaterial color="#374151" metalness={0.5} roughness={0.6} />
       </mesh>
 
-      {/* Overhead AR Laser Projector Housing */}
+      {/* Compact Galvo-Laser Projector Head */}
       <group position={target}>
-        <mesh position={[0, 0, -0.1]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.08, 0.125, 0.2, 16]} />
-          <meshStandardMaterial color="#18181b" roughness={0.5} metalness={0.6} />
+        <mesh position={[0, 0, -0.04]} castShadow>
+          <boxGeometry args={[0.14, 0.14, 0.09]} />
+          <meshStandardMaterial color="#18181b" roughness={0.45} metalness={0.65} />
         </mesh>
 
-        {/* Optical Lens (dim standby dot when OFF, bright laser green/red when ON) */}
-        <mesh position={[0, 0, -0.201]} rotation={[Math.PI, 0, 0]}>
-          <circleGeometry args={[isLit || isFault ? 0.072 : 0.025, 16]} />
+        {/* Optical Laser Aperture */}
+        <mesh position={[0, 0, -0.088]} rotation={[Math.PI, 0, 0]}>
+          <circleGeometry args={[isLit || isFault ? 0.036 : 0.016, 16]} />
           <meshBasicMaterial color={lightColor} />
         </mesh>
 
+        {/* Razor-Tight SpotLight Illuminating Strictly the Target Slot */}
         {(isLit || isFault) && (
           <spotLight
-            position={[0, 0, -0.21]}
+            position={[0, 0, -0.1]}
             target={lightTarget}
-            angle={0.42}
-            penumbra={0.45}
-            intensity={55}
-            distance={9}
+            angle={tightAngle}
+            penumbra={0.18}
+            intensity={6}
+            distance={6.5}
             color={lightColor}
-            castShadow
           />
         )}
 
-        {/* Volumetric Laser Pyramid — ONLY visible when this lane is actively projecting! */}
-        <group
-          position={[0, 0, -mountPoint[2] / 2]}
-          scale={[1.0 / 1.1313, 1.2 / 1.1313, 1]}
-          visible={isLit || isFault}
-        >
-          <mesh rotation={[Math.PI / 2, Math.PI / 4, 0]}>
-            <cylinderGeometry args={[0.025, 0.82, mountPoint[2], 4, 1, true]} />
-            <meshBasicMaterial
-              ref={beamMatRef}
-              color={lightColor}
-              transparent
-              opacity={0.13}
-              depthWrite={false}
-              blending={THREE.AdditiveBlending}
-              side={THREE.DoubleSide}
-            />
-          </mesh>
-        </group>
-
-        {/* Animated Alignment Scan Frame */}
-        <mesh ref={scanRingRef} position={[0, 0, -1.0]} visible={false}>
-          <ringGeometry args={[0.58, 0.62, 4]} />
-          <meshBasicMaterial
-            color={lightColor}
-            transparent
-            opacity={0.5}
-            depthWrite={false}
-            blending={THREE.AdditiveBlending}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
+        {/* Steered 4-Sided Volumetric Pyramid & 4 Corner Laser Rays */}
+        {(isLit || isFault) && (
+          <group>
+            <mesh geometry={pyramidGeom}>
+              <meshBasicMaterial
+                ref={beamMatRef}
+                color={lightColor}
+                transparent
+                opacity={0.09}
+                depthWrite={false}
+                blending={THREE.AdditiveBlending}
+                side={THREE.DoubleSide}
+              />
+            </mesh>
+            {cornerRays.map((pts, idx) => (
+              <Line
+                key={idx}
+                points={pts}
+                color={lightColor}
+                lineWidth={1.3}
+                transparent
+                opacity={0.6}
+              />
+            ))}
+          </group>
+        )}
       </group>
     </group>
   )
 }
 
-export default function ProjectorBeams({ projectedLane = null, isWrongSku = false, eStop = false }) {
-  const zHeight = 2.7432 + 0.05
+export default function ProjectorBeams({
+  projectedLane = null,
+  projectedSlot = null,
+  pickPhase = 'IDLE_AT_STATION',
+  isWrongSku = false,
+  eStop = false
+}) {
+  const zHeight = 2.90
 
   const booms = [
     {
       mountPoint: [-1.5, -0.16, zHeight],
-      targetPoint: [-3.919, -0.16, 0],
-      supportPoint: [-3.919, 0.5]
+      targetPoint: [-3.9194, -0.1596, 0],
+      supportPoint: [-3.9194, 0.5]
     },
     {
       mountPoint: [-1.5, -1.1, zHeight],
-      targetPoint: [-1.735, -3.69, 0],
-      supportPoint: [-2.4, -3.69]
+      targetPoint: [-1.735, -3.6904, 0],
+      supportPoint: [-2.4, -3.6904]
     },
     {
       mountPoint: [1.5, -1.1, zHeight],
-      targetPoint: [1.735, -3.69, 0],
-      supportPoint: [2.4, -3.69]
+      targetPoint: [1.735, -3.6904, 0],
+      supportPoint: [2.4, -3.6904]
     },
     {
       mountPoint: [1.5, -0.16, zHeight],
-      targetPoint: [3.919, -0.16, 0],
-      supportPoint: [3.919, 0.5]
+      targetPoint: [3.9194, -0.1596, 0],
+      supportPoint: [3.9194, 0.5]
     }
   ]
 
@@ -188,6 +237,8 @@ export default function ProjectorBeams({ projectedLane = null, isWrongSku = fals
             supportPoint={b.supportPoint}
             isLit={isLit}
             isFault={isFault}
+            projectedSlot={isLit ? projectedSlot : null}
+            pickPhase={pickPhase}
           />
         )
       })}
