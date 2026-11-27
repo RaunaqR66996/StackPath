@@ -2,7 +2,13 @@ import React, { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const ProjectorBoom = ({ mountPoint, targetPoint, supportPoint, isWrongSku, eStop, isActive }) => {
+const ProjectorBoom = ({
+  mountPoint,
+  targetPoint,
+  supportPoint,
+  isLit,
+  isFault
+}) => {
   const beamMatRef = useRef()
   const scanRingRef = useRef()
 
@@ -18,28 +24,26 @@ const ProjectorBoom = ({ mountPoint, targetPoint, supportPoint, isWrongSku, eSto
   const crossMid = support.clone().lerp(target, 0.5)
   const crossAngle = Math.atan2(target.y - support.y, target.x - support.x)
 
-  // Explicit Object3D target so SpotLight aims straight down at the pallet
   const lightTarget = useMemo(() => new THREE.Object3D(), [])
 
-  const isFault = eStop || (isWrongSku && isActive)
-  const lightColor = isFault ? '#ff1f1f' : '#39ff14'
+  const lightColor = isFault ? '#ff1f1f' : isLit ? '#39ff14' : '#14532d'
 
   useFrame((state) => {
     const t = state.clock.elapsedTime
     if (beamMatRef.current) {
       if (isFault) {
-        beamMatRef.current.opacity = 0.09 + 0.08 * Math.abs(Math.sin(t * 7))
-      } else if (isActive) {
-        beamMatRef.current.opacity = 0.1 + 0.04 * Math.sin(t * 3.5)
+        beamMatRef.current.opacity = 0.1 + 0.09 * Math.abs(Math.sin(t * 8))
+      } else if (isLit) {
+        beamMatRef.current.opacity = 0.13 + 0.03 * Math.sin(t * 4)
       } else {
-        beamMatRef.current.opacity = 0.04
+        beamMatRef.current.opacity = 0
       }
     }
     if (scanRingRef.current) {
-      if (isActive && !eStop) {
-        const phase = (t * 0.85) % 1
-        scanRingRef.current.position.z = -0.35 - phase * (mountPoint[2] - 0.75)
-        const s = 0.25 + phase * 0.75
+      if (isLit && !isFault) {
+        const phase = (t * 0.95) % 1
+        scanRingRef.current.position.z = -0.32 - phase * (mountPoint[2] - 0.72)
+        const s = 0.22 + phase * 0.78
         scanRingRef.current.scale.set(s, s, 1)
         scanRingRef.current.visible = true
       } else {
@@ -50,7 +54,6 @@ const ProjectorBoom = ({ mountPoint, targetPoint, supportPoint, isWrongSku, eSto
 
   return (
     <group>
-      {/* Target anchor on floor directly under projector */}
       <primitive object={lightTarget} position={[targetPoint[0], targetPoint[1], 0.25]} />
 
       {/* Main Horizontal Boom */}
@@ -90,27 +93,30 @@ const ProjectorBoom = ({ mountPoint, targetPoint, supportPoint, isWrongSku, eSto
           <meshStandardMaterial color="#18181b" roughness={0.5} metalness={0.6} />
         </mesh>
 
-        {/* Glowing Optical Lens */}
+        {/* Optical Lens (dim standby dot when OFF, bright laser green/red when ON) */}
         <mesh position={[0, 0, -0.201]} rotation={[Math.PI, 0, 0]}>
-          <circleGeometry args={[0.072, 16]} />
+          <circleGeometry args={[isLit || isFault ? 0.072 : 0.025, 16]} />
           <meshBasicMaterial color={lightColor} />
         </mesh>
 
-        <spotLight
-          position={[0, 0, -0.21]}
-          target={lightTarget}
-          angle={0.42}
-          penumbra={0.5}
-          intensity={isActive || isFault ? 48 : 16}
-          distance={9}
-          color={lightColor}
-          castShadow={isActive}
-        />
+        {(isLit || isFault) && (
+          <spotLight
+            position={[0, 0, -0.21]}
+            target={lightTarget}
+            angle={0.42}
+            penumbra={0.45}
+            intensity={55}
+            distance={9}
+            color={lightColor}
+            castShadow
+          />
+        )}
 
-        {/* Volumetric Laser Pyramid */}
+        {/* Volumetric Laser Pyramid — ONLY visible when this lane is actively projecting! */}
         <group
           position={[0, 0, -mountPoint[2] / 2]}
           scale={[1.0 / 1.1313, 1.2 / 1.1313, 1]}
+          visible={isLit || isFault}
         >
           <mesh rotation={[Math.PI / 2, Math.PI / 4, 0]}>
             <cylinderGeometry args={[0.025, 0.82, mountPoint[2], 4, 1, true]} />
@@ -118,7 +124,7 @@ const ProjectorBoom = ({ mountPoint, targetPoint, supportPoint, isWrongSku, eSto
               ref={beamMatRef}
               color={lightColor}
               transparent
-              opacity={isActive ? 0.11 : 0.04}
+              opacity={0.13}
               depthWrite={false}
               blending={THREE.AdditiveBlending}
               side={THREE.DoubleSide}
@@ -126,13 +132,13 @@ const ProjectorBoom = ({ mountPoint, targetPoint, supportPoint, isWrongSku, eSto
           </mesh>
         </group>
 
-        {/* Animated Scan Pulse Frame descending onto active pallet */}
-        <mesh ref={scanRingRef} position={[0, 0, -1.0]}>
+        {/* Animated Alignment Scan Frame */}
+        <mesh ref={scanRingRef} position={[0, 0, -1.0]} visible={false}>
           <ringGeometry args={[0.58, 0.62, 4]} />
           <meshBasicMaterial
             color={lightColor}
             transparent
-            opacity={0.45}
+            opacity={0.5}
             depthWrite={false}
             blending={THREE.AdditiveBlending}
             side={THREE.DoubleSide}
@@ -143,7 +149,7 @@ const ProjectorBoom = ({ mountPoint, targetPoint, supportPoint, isWrongSku, eSto
   )
 }
 
-export default function ProjectorBeams({ isWrongSku, eStop, activeLane = 1 }) {
+export default function ProjectorBeams({ projectedLane = null, isWrongSku = false, eStop = false }) {
   const zHeight = 2.7432 + 0.05
 
   const booms = [
@@ -171,17 +177,20 @@ export default function ProjectorBeams({ isWrongSku, eStop, activeLane = 1 }) {
 
   return (
     <group>
-      {booms.map((b, idx) => (
-        <ProjectorBoom
-          key={`boom-${idx}`}
-          mountPoint={b.mountPoint}
-          targetPoint={b.targetPoint}
-          supportPoint={b.supportPoint}
-          isWrongSku={isWrongSku}
-          eStop={eStop}
-          isActive={idx === activeLane}
-        />
-      ))}
+      {booms.map((b, idx) => {
+        const isLit = projectedLane === idx
+        const isFault = eStop || (isWrongSku && isLit)
+        return (
+          <ProjectorBoom
+            key={`boom-${idx}`}
+            mountPoint={b.mountPoint}
+            targetPoint={b.targetPoint}
+            supportPoint={b.supportPoint}
+            isLit={isLit}
+            isFault={isFault}
+          />
+        )
+      })}
     </group>
   )
 }

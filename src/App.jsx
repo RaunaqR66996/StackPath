@@ -13,7 +13,7 @@ import ProjectorBeams from './components/ProjectorBeams'
 import OperatorMonitors from './components/OperatorMonitors'
 import AutomationField from './components/AutomationField'
 import AmrFleet from './components/AmrFleet'
-import FlyingCarton from './components/FlyingCarton'
+import StationCartonTransfer from './components/StationCartonTransfer'
 import CameraRig, { CAMERA_PRESETS } from './components/CameraRig'
 import HudOverlay from './components/HudOverlay'
 import { useSimulation } from './simulation/useSimulation'
@@ -57,7 +57,6 @@ export default function App() {
     setPresetNonce((n) => n + 1)
   }
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e) => {
       const tag = e.target?.tagName?.toLowerCase()
@@ -174,15 +173,18 @@ export default function App() {
 
           {sim.showProjectors && (
             <ProjectorBeams
+              projectedLane={sim.projectedLane}
               isWrongSku={sim.isWrongSku}
               eStop={sim.eStop}
-              activeLane={sim.activeLane}
             />
           )}
 
           <OperatorMonitors
-            placedCounts={sim.placedCounts}
+            laneOrders={sim.laneOrders}
             activeLane={sim.activeLane}
+            pickPhase={sim.pickPhase}
+            currentTask={sim.currentTask}
+            projectedLane={sim.projectedLane}
             isWrongSku={sim.isWrongSku}
             eStop={sim.eStop}
             doorOpen={sim.doorOpen}
@@ -199,7 +201,10 @@ export default function App() {
             />
           )}
 
-          <FlyingCarton flyingCarton={sim.flyingCarton} />
+          <StationCartonTransfer
+            pickPhase={sim.pickPhase}
+            currentTask={sim.currentTask}
+          />
 
           <RollerSystem
             position={[-4.5544, -4.6, 0]}
@@ -209,13 +214,13 @@ export default function App() {
             isWrongSku={sim.isWrongSku}
             eStop={sim.eStop}
             showProjectors={sim.showProjectors}
-            activeLane={sim.activeLane}
-            placedCounts={sim.placedCounts}
+            projectedLane={sim.projectedLane}
+            currentTask={sim.currentTask}
+            laneOrders={sim.laneOrders}
             dispatchingLanes={sim.dispatchingLanes}
           />
         </group>
 
-        {/* Station Footprint Grid */}
         <Grid
           position={[0, 0.002, 0]}
           args={[16, 16]}

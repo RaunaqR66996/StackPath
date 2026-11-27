@@ -10,7 +10,8 @@ It models an end-to-end fulfillment workflow inside a **9 ft (2.74 m) hydraulic 
 
 1. **AMR Pod Delivery (Rear Cage Entrance):** Autonomous mobile robots retrieve multi-shelf inventory pods stocked with pick totes from the 1-acre storage matrix and drive directly into the open rear bay of the 9 ft safety cage.
 2. **Guided Operator Picking:** Dual 27" workstation monitors (Zone A & Zone B), Zebra thermal label printers, handheld barcode scanners, and an extendable **Carton Flow Bed** support ergonomic picking from the cage's always-open side windows and front station.
-3. **Overhead AR Laser Palletizing:** Four overhead laser projectors cast glowing neon-green (or red fault) target footprints directly onto **4 floor-fixed pallet roller lanes**, guiding operators carton-by-carton across **3 interlocking layers (12 cartons per pallet)** until each full pallet is shrink-wrapped and rolled forward for dispatch.
+3. **Pick-Triggered Overhead AR Laser Palletizing:** Overhead laser projectors stay in **standby (OFF)** until a carton is picked and scanned at the station. Immediately after a box is picked, **only the target lane's projector lights up**, casting a neon-green (or red fault) target footprint (`Slot • SKU • Dimensions`) onto **4 floor-fixed pallet roller lanes** across **3 interlocking layers** until placement is confirmed and the full order pallet is shrink-wrapped for dispatch.
+4. **10-Order Multi-Line WMS Wave Engine:** Processes a 10-order customer wave (`ORD-1001`–`ORD-1010`), each with 3–4 distinct SKU order lines, crush-class weight sorting (`HEAVY` base → `MEDIUM` tie → `LIGHT` top cap), and automatic wave induction as lanes ship.
 4. **Industrial Safety Interlocks:** A front hydraulic safety door switches the cell between **Pick Mode** (door locked, carton flow bed raised, light curtains active) and **Pallet Mode** (hydraulic door lifted via dual synchronized piston rods, carton flow bed retracted to the floor, and AMRs held outside the cage).
 
 ---
@@ -40,10 +41,10 @@ Switching to **Pallet Mode** lifts the front mesh door on dual synchronized chro
 
 ## Key Features
 
-- **Live Multi-Layer Palletizing Engine (`src/simulation/`):**
-  - 4 independent build lanes × 3 interlocking tie-layers (`12` cartons per pallet) with SKU IDs, weights, and kraft/white corrugated shipping-label textures.
-  - Smooth parabolic pick-arc animation (`FlyingCarton.jsx`) from the station into exact layer/slot coordinates.
-  - Automatic translucent stretch-wrap and forward roller roll-out upon reaching `12/12` cartons, or manual **Ship** dispatch per lane.
+- **Authentic 10-Order Multi-Line WMS Engine (`src/simulation/`):**
+  - 10-order customer wave (`ORD-1001`–`ORD-1010`), each containing 3–4 SKU order lines with product names, weights, and crush-class layer sorting (`HEAVY` → Layer 1, `MEDIUM` → Layer 2, `LIGHT` → Layer 3).
+  - **5-Stage Pick-to-Project Cycle:** `Pick & Scan at Station` → `Target Lane Projector Lights Up` → `Controlled Horizontal + Vertical Placement` → `Projector Turns OFF` → `Stretch-Wrap & Dispatch`.
+  - Smooth, realistic Carton Flow Bed glide and 2-phase controlled placement (`StationCartonTransfer.jsx`), plus automatic induction of queued orders as pallets complete.
 - **Industrial Safety & Fault Simulation:**
   - **Front Hydraulic Door Interlock (`D`):** Automatically retracts the carton flow bed and holds incoming AMRs outside the rear cage threshold while open.
   - **Emergency Stop (`E` or click 3D E-Stop buttons):** Immediately halts all actuator, carton, and AMR motion and strobes the corner stack lights crimson.
@@ -92,8 +93,8 @@ StackPath/
 │   │   ├── CageFrame.jsx         # 9ft structural steel safety cage & bolted base plates
 │   │   ├── CameraRig.jsx         # 6 smooth-lerp camera presets + OrbitControls integration
 │   │   ├── CartonFlowBed.jsx     # Instanced flow conveyor with retracting scissor-lift legs
-│   │   ├── FlyingCarton.jsx      # Parabolic pick-to-pallet carton animation
-│   │   ├── HudOverlay.jsx        # Glassmorphic telemetry header, inspector drawer & control dock
+│   │   ├── StationCartonTransfer.jsx # Controlled station-to-pallet carton transfer & barcode scan
+│   │   ├── HudOverlay.jsx        # Glassmorphic WMS 10-order wave console, stepper & control dock
 │   │   ├── HydraulicDoor.jsx     # Animated front mesh door & synchronized hydraulic piston rods
 │   │   ├── Labels.jsx            # 3D CAD dimension lines & engineering callouts
 │   │   ├── MeshPanels.jsx        # Wire-mesh perimeter safety panels & side opening trim
@@ -101,8 +102,9 @@ StackPath/
 │   │   ├── ProjectorBeams.jsx    # Overhead AR laser booms, volumetric beams & scan-ring pulses
 │   │   └── SafetyDetails.jsx     # Clickable 3D E-stops, animated stack lights, bollards & light curtains
 │   ├── simulation/
-│   │   ├── palletPlan.js         # 4-lane × 3-layer palletizing slot layout & SKU catalog
-│   │   └── useSimulation.js      # Simulation loop, safety interlocks, KPIs & event log hook
+│   │   ├── orderManifest.js      # 10-order multi-line wave manifest, SKU catalog & weight-sorted slots
+│   │   ├── palletPlan.js         # Re-exports lane geometry & manifest helpers
+│   │   └── useSimulation.js      # 5-stage WMS pick-to-project engine, safety interlocks & KPIs
 │   ├── utils/
 │   │   ├── sound.js              # Web Audio API synthesized station sound effects
 │   │   └── textures.js           # Procedural CanvasTextures (concrete, cardboard, wood, hazard stripes)

@@ -34,8 +34,9 @@ export default function RollerSystem({
   isWrongSku,
   eStop,
   showProjectors,
-  activeLane = 1,
-  placedCounts = [4, 2, 3, 1],
+  projectedLane = null,
+  currentTask = null,
+  laneOrders = [],
   dispatchingLanes = {}
 }) {
   const sets = []
@@ -57,8 +58,9 @@ export default function RollerSystem({
         isWrongSku={isWrongSku}
         eStop={eStop}
         showProjectors={showProjectors}
-        isActiveLane={i === activeLane}
-        placedCount={placedCounts[i] || 0}
+        isProjectedLane={projectedLane === i}
+        projectedSlot={projectedLane === i ? currentTask?.slot || null : null}
+        order={laneOrders[i] || null}
         isDispatching={Boolean(dispatchingLanes[i])}
       />
     )

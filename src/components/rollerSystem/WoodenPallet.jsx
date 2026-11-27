@@ -2,17 +2,33 @@ import React, { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { Text } from '@react-three/drei'
-import { CARTONS_PER_PALLET, LANE_PLANS, getLayerBaseOffset } from '../../simulation/palletPlan'
+import { getLayerBaseOffset } from '../../simulation/orderManifest'
 import { getCardboardTexture, getWoodPalletTexture } from '../../utils/textures'
 
-const ProjectedSlot = ({ slot, baseZ, lightColor, isNext }) => {
+const CornerBracket = ({ x, y, sx, sy, color }) => (
+  <group position={[x, y, 0.004]}>
+    <mesh position={[sx * 0.03, 0, 0]}>
+      <planeGeometry args={[0.06, 0.014]} />
+      <meshBasicMaterial color={color} transparent opacity={0.95} depthWrite={false} />
+    </mesh>
+    <mesh position={[0, sy * 0.03, 0]}>
+      <planeGeometry args={[0.014, 0.06]} />
+      <meshBasicMaterial color={color} transparent opacity={0.95} depthWrite={false} />
+    </mesh>
+  </group>
+)
+
+const ProjectedSlot = ({ slot, baseZ, lightColor, isTarget, isWrongSku }) => {
   const fillRef = useRef()
 
   useFrame((state) => {
-    if (fillRef.current && isNext) {
-      fillRef.current.opacity = 0.3 + 0.22 * Math.sin(state.clock.elapsedTime * 5)
+    if (fillRef.current && isTarget) {
+      fillRef.current.opacity = 0.34 + 0.24 * Math.sin(state.clock.elapsedTime * 6)
     }
   })
+
+  const hw = slot.w / 2
+  const hd = slot.d / 2
 
   return (
     <group position={[slot.x, slot.y, baseZ + 0.003]}>
@@ -23,38 +39,53 @@ const ProjectedSlot = ({ slot, baseZ, lightColor, isNext }) => {
           ref={fillRef}
           color={lightColor}
           transparent
-          opacity={isNext ? 0.38 : 0.1}
+          opacity={isTarget ? 0.44 : 0.08}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </mesh>
 
-      {/* Crisp Laser Outline */}
+      {/* Crisp Wireframe Perimeter */}
       <mesh>
         <planeGeometry args={[slot.w, slot.d]} />
         <meshBasicMaterial
           color={lightColor}
           wireframe
           transparent
-          opacity={isNext ? 1.0 : 0.35}
+          opacity={isTarget ? 1.0 : 0.28}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </mesh>
 
-      {/* Dimension & SKU Laser Text */}
+      {/* Precision Corner Brackets on active target */}
+      {isTarget && (
+        <>
+          <CornerBracket x={-hw} y={-hd} sx={1} sy={1} color={lightColor} />
+          <CornerBracket x={hw} y={-hd} sx={-1} sy={1} color={lightColor} />
+          <CornerBracket x={-hw} y={hd} sx={1} sy={-1} color={lightColor} />
+          <CornerBracket x={hw} y={hd} sx={-1} sy={-1} color={lightColor} />
+        </>
+      )}
+
+      {/* Slot Code, SKU & Dimensions */}
       <React.Suspense fallback={null}>
         <Text
-          position={[0, 0, 0.004]}
+          position={[0, 0, 0.005]}
           color="#ffffff"
           outlineColor={lightColor}
-          outlineWidth={isNext ? 0.006 : 0.003}
-          fontSize={isNext ? 0.072 : 0.055}
+          outlineWidth={isTarget ? 0.006 : 0.003}
+          fontSize={isTarget ? 0.052 : 0.042}
+          textAlign="center"
           anchorX="center"
           anchorY="middle"
           depthWrite={false}
         >
-          {isNext ? `${slot.label}\n${slot.sku}` : slot.label}
+          {isTarget
+            ? isWrongSku
+              ? `WRONG SKU\nHOLD ${slot.slotCode}`
+              : `${slot.slotCode}\n${slot.sku}\n${slot.label}`
+            : slot.slotCode}
         </Text>
       </React.Suspense>
     </group>
@@ -68,9 +99,9 @@ export default function WoodenPallet({
   isWrongSku,
   eStop,
   showProjectors = true,
-  isActiveLane = false,
-  laneIndex = 0,
-  placedCount = 0,
+  isProjectedLane = false,
+  projectedSlot = null,
+  order = null,
   isDispatching = false
 }) {
   const { palletWidth, palletDepth, palletHeight } = dim
@@ -87,8 +118,7 @@ export default function WoodenPallet({
     return kraftTex
   }
 
-  // Animate smooth pallet roll-out on dispatch
-  useFrame((state, delta) => {
+  useFrame((_, delta) => {
     if (!rootRef.current) return
     const targetY = isDispatching ? position[1] - 0.95 : position[1]
     rootRef.current.position.y += (targetY - rootRef.current.position.y) * Math.min(1, 4.5 * delta)
@@ -104,21 +134,22 @@ export default function WoodenPallet({
   const slipSheetThickness = 0.004
   const slipTopZ = palletHeight / 2 + slipSheetThickness
 
-  const plan = LANE_PLANS[laneIndex] || LANE_PLANS[0]
-  const placedSlots = plan.slice(0, placedCount)
+  const placedCount = order?.placedCount || 0
+  const slots = order?.slots || []
+  const placedSlots = slots.slice(0, placedCount)
 
-  // Active layer slots for AR projection
-  const nextSlot = plan[placedCount]
-  const activeLayer = nextSlot ? nextSlot.layer : 2
+  // ONLY render AR projection on this pallet when its overhead projector has lit up after a pick!
+  const shouldProject =
+    showProjectors && !transparent && isProjectedLane && Boolean(projectedSlot) && !isDispatching
+  const activeLayer = projectedSlot ? projectedSlot.layer : 0
   const layerBaseZ = slipTopZ + getLayerBaseOffset(activeLayer)
-  const layerPendingSlots =
-    placedCount < CARTONS_PER_PALLET
-      ? plan.filter((s) => s.layer === activeLayer && s.slotIndex >= placedCount)
-      : []
+  const layerPendingSlots = shouldProject
+    ? slots.filter((s) => s.layer === activeLayer && s.slotIndex >= placedCount)
+    : []
 
-  const isFault = eStop || (isWrongSku && isActiveLane)
+  const isFault = eStop || (isWrongSku && isProjectedLane)
   const lightColor = isFault ? '#ff1f1f' : '#39ff14'
-  const showWrap = placedCount >= CARTONS_PER_PALLET || isDispatching
+  const showWrap = Boolean(order && placedCount >= order.totalQty && order.totalQty > 0) || isDispatching
 
   return (
     <group ref={rootRef} position={position}>
@@ -155,10 +186,10 @@ export default function WoodenPallet({
         <meshStandardMaterial color="#b9966b" roughness={0.95} transparent={transparent} opacity={opacity} />
       </mesh>
 
-      {/* Stacked 3D Cartons */}
+      {/* Placed 3D Cartons */}
       {placedSlots.map((slot) => (
         <mesh
-          key={`carton-${laneIndex}-${slot.slotIndex}`}
+          key={`carton-${order.orderId}-${slot.slotIndex}`}
           position={[slot.x, slot.y, slipTopZ + slot.relZ]}
           castShadow={!transparent}
           receiveShadow
@@ -173,7 +204,7 @@ export default function WoodenPallet({
         </mesh>
       ))}
 
-      {/* Translucent Stretch-Wrap Film when Pallet is Full / Dispatching */}
+      {/* Translucent Stretch-Wrap Film when Order Pallet is Complete */}
       {showWrap && !transparent && (
         <mesh position={[0, 0, slipTopZ + 0.39]}>
           <boxGeometry args={[palletWidth - 0.03, palletDepth - 0.03, 0.78]} />
@@ -188,16 +219,16 @@ export default function WoodenPallet({
         </mesh>
       )}
 
-      {/* Augmented Reality Laser Projections for Current Layer */}
-      {showProjectors &&
-        !transparent &&
+      {/* Pick-Triggered AR Laser Target Projection */}
+      {shouldProject &&
         layerPendingSlots.map((slot) => (
           <ProjectedSlot
-            key={`ar-${laneIndex}-${slot.slotIndex}`}
+            key={`ar-${order.orderId}-${slot.slotIndex}`}
             slot={slot}
             baseZ={layerBaseZ}
             lightColor={lightColor}
-            isNext={slot.slotIndex === placedCount}
+            isTarget={slot.slotIndex === projectedSlot.slotIndex}
+            isWrongSku={isWrongSku}
           />
         ))}
     </group>

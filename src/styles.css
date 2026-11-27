@@ -22,7 +22,7 @@ body, html, #root {
 
 .glass-card {
   pointer-events: auto;
-  background: rgba(11, 17, 29, 0.82);
+  background: rgba(11, 17, 29, 0.84);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(148, 163, 184, 0.18);
@@ -30,20 +30,27 @@ body, html, #root {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
-/* Top-Left Telemetry Header */
-.hud-header {
+/* Top-Left Header Stack */
+.hud-header-stack {
   position: absolute;
   top: 16px;
   left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 440px;
+}
+
+.hud-header {
   padding: 12px 16px;
-  min-width: 390px;
+  min-width: 400px;
 }
 
 .brand-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   margin-bottom: 10px;
 }
 
@@ -78,13 +85,13 @@ body, html, #root {
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
 }
 
 .status-pill.success {
-  background: rgba(16, 185, 129, 0.16);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.18);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.45);
 }
 
 .status-pill.warn {
@@ -146,12 +153,89 @@ body, html, #root {
   font-weight: 500;
 }
 
-/* Right Collapsible Inspector Drawer */
+/* Active Pick-to-Projector Stepper */
+.pick-stepper {
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.stepper-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.stepper-order {
+  font-weight: 700;
+  color: #fbbf24;
+  white-space: nowrap;
+}
+
+.stepper-sku {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  color: #cbd5e1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stepper-pills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.step-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(30, 41, 59, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  color: #94a3b8;
+}
+
+.step-chip.active {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: rgba(251, 191, 36, 0.14);
+  color: #fde68a;
+}
+
+.step-chip.lit {
+  border-color: rgba(57, 255, 20, 0.8);
+  background: rgba(34, 197, 94, 0.22);
+  color: #4ade80;
+  box-shadow: 0 0 10px rgba(34, 197, 94, 0.3);
+}
+
+.step-chip.done {
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+}
+
+.step-chip.error {
+  border-color: rgba(239, 68, 68, 0.85);
+  background: rgba(239, 68, 68, 0.24);
+  color: #fca5a5;
+}
+
+.step-arrow {
+  color: #64748b;
+  font-size: 11px;
+}
+
+/* Right Collapsible Drawer */
 .hud-drawer {
   position: absolute;
   top: 16px;
   right: 16px;
-  width: 310px;
+  width: 325px;
   max-height: calc(100vh - 96px);
   display: flex;
   flex-direction: column;
@@ -162,7 +246,7 @@ body, html, #root {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.14);
 }
 
@@ -170,10 +254,25 @@ body, html, #root {
   border-bottom: none;
 }
 
-.drawer-title {
+.drawer-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.tab-btn {
+  background: rgba(30, 41, 59, 0.55);
+  color: #94a3b8;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 6px;
+  padding: 4px 10px;
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tab-btn.active {
+  background: rgba(251, 191, 36, 0.18);
+  border-color: rgba(251, 191, 36, 0.65);
   color: #fbbf24;
 }
 
@@ -191,11 +290,11 @@ body, html, #root {
 }
 
 .drawer-body {
-  padding: 12px 14px;
+  padding: 10px 12px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 .drawer-section {
@@ -230,6 +329,158 @@ body, html, #root {
   text-decoration: underline;
 }
 
+/* 10-Order Wave List */
+.order-wave-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-card {
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: rgba(15, 23, 42, 0.7);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s;
+}
+
+.order-card.active {
+  border-color: rgba(56, 189, 248, 0.35);
+}
+
+.order-card.picking {
+  border-color: rgba(34, 197, 94, 0.8);
+  background: rgba(16, 185, 129, 0.1);
+}
+
+.order-card.completed {
+  opacity: 0.65;
+}
+
+.order-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.order-id-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.order-id {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-weight: 800;
+  font-size: 11px;
+  color: #f8fafc;
+}
+
+.prio-tag {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.prio-tag.express {
+  background: rgba(251, 191, 36, 0.18);
+  color: #fbbf24;
+}
+
+.prio-tag.standard {
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+.order-badge {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.16);
+  color: #cbd5e1;
+}
+
+.order-badge.active {
+  background: rgba(14, 165, 233, 0.22);
+  color: #38bdf8;
+}
+
+.order-badge.completed {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+}
+
+.order-badge.dispatching {
+  background: rgba(251, 191, 36, 0.24);
+  color: #fde047;
+}
+
+.order-cust-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.order-cust {
+  color: #cbd5e1;
+  font-weight: 500;
+}
+
+.order-cnt {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+}
+
+.order-lines {
+  margin-top: 4px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.order-line-item {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #cbd5e1;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+
+.order-line-item.active {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac;
+  font-weight: 700;
+}
+
+.order-line-item.done {
+  color: #64748b;
+  text-decoration: line-through;
+}
+
+.ol-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 175px;
+}
+
+.ol-meta {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  flex-shrink: 0;
+}
+
+/* Station Controls */
 .btn-stack {
   display: flex;
   flex-direction: column;
@@ -248,7 +499,6 @@ body, html, #root {
   color: #e2e8f0;
   font-size: 12px;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
 
 .hud-btn strong {
@@ -297,7 +547,6 @@ body, html, #root {
   background: rgba(15, 23, 42, 0.65);
   border: 1px solid rgba(148, 163, 184, 0.16);
   cursor: pointer;
-  transition: border-color 0.15s;
 }
 
 .lane-row.current {
@@ -331,7 +580,7 @@ body, html, #root {
 
 .lane-bar-bg {
   flex: 1;
-  height: 6px;
+  height: 5px;
   border-radius: 3px;
   background: rgba(148, 163, 184, 0.18);
   overflow: hidden;
@@ -341,6 +590,10 @@ body, html, #root {
   height: 100%;
   background: linear-gradient(90deg, #0ea5e9, #22c55e);
   transition: width 0.25s ease;
+}
+
+.lane-bar-fill.done {
+  background: #22c55e;
 }
 
 .lane-bar-fill.error {
@@ -384,7 +637,6 @@ body, html, #root {
   background: rgba(30, 41, 59, 0.55);
   color: #94a3b8;
   cursor: pointer;
-  transition: all 0.15s;
 }
 
 .chip-btn.on {
@@ -413,7 +665,7 @@ body, html, #root {
 
 .event-item.error { color: #f87171; }
 .event-item.warn { color: #fbbf24; }
-.event-item.success { color: #34d399; }
+.event-item.success { color: #4ade80; }
 
 .ev-time { color: #64748b; flex-shrink: 0; }
 .ev-lane { font-weight: 700; flex-shrink: 0; }
@@ -474,6 +726,12 @@ body, html, #root {
   background: #fbbf24;
   color: #0f172a;
   border-color: #fbbf24;
+}
+
+.dock-btn.place-btn {
+  background: rgba(34, 197, 94, 0.26);
+  border-color: #22c55e;
+  color: #86efac;
 }
 
 .dock-btn.danger {

@@ -2,7 +2,6 @@ import React, { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
-import { CARTONS_PER_PALLET, LANE_PLANS } from '../simulation/palletPlan'
 
 const HpLogo3D = ({ color = '#333', position, rotation, scale = 1 }) => {
   const w = 0.15
@@ -25,36 +24,63 @@ const HpLogo3D = ({ color = '#333', position, rotation, scale = 1 }) => {
   )
 }
 
-const DashboardUI = ({ side, placedCounts, activeLane, isWrongSku, eStop, doorOpen, kpis }) => {
+const DashboardUI = ({
+  side,
+  laneOrders = [],
+  activeLane = 0,
+  pickPhase = 'IDLE_AT_STATION',
+  currentTask = null,
+  projectedLane = null,
+  isWrongSku = false,
+  eStop = false,
+  doorOpen = false,
+  kpis = {}
+}) => {
   const laneIdxA = side === 'left' ? 0 : 2
   const laneIdxB = side === 'left' ? 1 : 3
-  const focusLane = activeLane === laneIdxA || activeLane === laneIdxB ? activeLane : laneIdxB
-  const placed = placedCounts[focusLane] || 0
-  const nextSlot = LANE_PLANS[focusLane][placed] || LANE_PLANS[focusLane][CARTONS_PER_PALLET - 1]
-  const orderId = kpis?.activeOrders?.[focusLane] || `#ORD-882${focusLane + 1}`
 
-  const isFault = eStop || (isWrongSku && (activeLane === laneIdxA || activeLane === laneIdxB))
-  const accent = isFault ? '#ef4444' : doorOpen ? '#f59e0b' : '#0ea5e9'
+  const zoneTask =
+    currentTask && (currentTask.laneIndex === laneIdxA || currentTask.laneIndex === laneIdxB)
+      ? currentTask
+      : null
+
+  const focusLane = zoneTask
+    ? zoneTask.laneIndex
+    : activeLane === laneIdxA || activeLane === laneIdxB
+      ? activeLane
+      : laneIdxB
+
+  const focusOrder = laneOrders[focusLane]
+  const nextSlot = zoneTask?.slot || focusOrder?.slots?.[focusOrder?.placedCount || 0]
+  const isZoneProjected = projectedLane === laneIdxA || projectedLane === laneIdxB
+  const isFault = eStop || (isWrongSku && (isZoneProjected || activeLane === laneIdxA || activeLane === laneIdxB))
+
+  const accent = isFault ? '#ef4444' : doorOpen ? '#f59e0b' : isZoneProjected ? '#22c55e' : '#0ea5e9'
   const statusText = eStop
     ? 'E-STOP HALT'
     : isFault
       ? 'SKU MISMATCH'
       : doorOpen
         ? 'PALLET MODE'
-        : 'PICK READY'
-  const statusColor = isFault ? '#ef4444' : doorOpen ? '#fbbf24' : '#10b981'
+        : isZoneProjected
+          ? `PROJECTOR ON → ${nextSlot?.slotCode || ''}`
+          : zoneTask && pickPhase === 'PICKED_AT_STATION'
+            ? 'SCANNING BOX'
+            : 'STANDBY (LASER OFF)'
+
+  const statusColor = isFault ? '#ef4444' : doorOpen ? '#fbbf24' : isZoneProjected ? '#4ade80' : '#94a3b8'
 
   return (
     <div
       style={{
         width: '410px',
         height: '255px',
-        backgroundColor: 'rgba(6, 16, 30, 0.9)',
+        backgroundColor: 'rgba(6, 16, 30, 0.92)',
         border: `4px solid ${accent}`,
         borderRadius: '8px',
         color: accent,
         fontFamily: 'monospace',
-        padding: '16px 18px',
+        padding: '15px 18px',
         boxSizing: 'border-box',
         display: 'flex',
         flexDirection: 'column',
@@ -66,38 +92,42 @@ const DashboardUI = ({ side, placedCounts, activeLane, isWrongSku, eStop, doorOp
       <div
         style={{
           borderBottom: `2px solid ${accent}`,
-          paddingBottom: '8px',
-          marginBottom: '10px',
-          fontSize: '20px',
+          paddingBottom: '7px',
+          marginBottom: '9px',
+          fontSize: '18px',
           fontWeight: 'bold',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center'
         }}
       >
-        <span>ZONE {side === 'left' ? 'A' : 'B'}</span>
-        <span style={{ color: '#fff', fontSize: '16px' }}>
-          LANE {focusLane + 1} • {kpis?.picksPerHour ?? 0} PPH
+        <span>ZONE {side === 'left' ? 'A (L1/L2)' : 'B (L3/L4)'}</span>
+        <span style={{ color: '#fff', fontSize: '14px' }}>
+          {kpis?.completedOrdersCount ?? 0}/{kpis?.totalOrdersCount ?? 10} ORD • {kpis?.picksPerHour ?? 0} PPH
         </span>
       </div>
 
       <div style={{ flex: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <div style={{ fontSize: '13px', opacity: 0.78, textTransform: 'uppercase' }}>Active Order</div>
-          <div style={{ fontSize: '30px', fontWeight: 'bold', color: '#fff', lineHeight: 1.15 }}>
-            {orderId}
+        <div style={{ maxWidth: '235px' }}>
+          <div style={{ fontSize: '12px', opacity: 0.78, textTransform: 'uppercase' }}>
+            {focusOrder ? `${focusOrder.customer}` : 'Lane Clear'}
           </div>
-          <div style={{ fontSize: '13px', color: '#cbd5e1', marginTop: '4px' }}>
-            NEXT: {nextSlot?.sku} ({nextSlot?.label}) • L{(nextSlot?.layer ?? 0) + 1}
+          <div style={{ fontSize: '28px', fontWeight: 'bold', color: '#fff', lineHeight: 1.15 }}>
+            {focusOrder?.orderId || 'NO ORDER'}
+          </div>
+          <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {nextSlot
+              ? `${nextSlot.sku} • ${nextSlot.name}`
+              : 'Ready for dispatch'}
           </div>
         </div>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontSize: '13px', opacity: 0.78, textTransform: 'uppercase' }}>Status</div>
-          <div style={{ fontSize: '22px', fontWeight: 'bold', color: statusColor }}>
+          <div style={{ fontSize: '11px', opacity: 0.78, textTransform: 'uppercase' }}>Projector / WMS</div>
+          <div style={{ fontSize: '16px', fontWeight: 'bold', color: statusColor, marginTop: '2px' }}>
             {statusText}
           </div>
-          <div style={{ fontSize: '13px', color: '#94a3b8', marginTop: '4px' }}>
-            {placed}/{CARTONS_PER_PALLET} CTNS
+          <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '4px' }}>
+            {focusOrder ? `${focusOrder.placedCount}/${focusOrder.totalQty} CTNS` : '0/0'}
           </div>
         </div>
       </div>
@@ -105,23 +135,24 @@ const DashboardUI = ({ side, placedCounts, activeLane, isWrongSku, eStop, doorOp
       {/* Dual Lane Progress Bars */}
       <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '6px' }}>
         {[laneIdxA, laneIdxB].map((idx) => {
-          const pct = Math.round(((placedCounts[idx] || 0) / CARTONS_PER_PALLET) * 100)
-          const isCurrent = idx === activeLane
+          const ord = laneOrders[idx]
+          const pct = ord && ord.totalQty > 0 ? Math.round((ord.placedCount / ord.totalQty) * 100) : 0
+          const isLit = projectedLane === idx
           return (
             <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
-              <span style={{ width: '54px', color: isCurrent ? '#fbbf24' : '#94a3b8', fontWeight: 'bold' }}>
-                LANE {idx + 1}
+              <span style={{ width: '96px', color: isLit ? '#4ade80' : '#94a3b8', fontWeight: 'bold' }}>
+                L{idx + 1} {ord ? ord.orderId.replace('ORD-', '#') : 'IDLE'}
               </span>
               <div style={{ flex: 1, height: '8px', background: 'rgba(255,255,255,0.12)', borderRadius: '4px', overflow: 'hidden' }}>
                 <div
                   style={{
                     width: `${pct}%`,
                     height: '100%',
-                    backgroundColor: isFault && isCurrent ? '#ef4444' : isCurrent ? '#fbbf24' : accent
+                    backgroundColor: isFault && isLit ? '#ef4444' : isLit ? '#22c55e' : accent
                   }}
                 />
               </div>
-              <span style={{ width: '38px', textAlign: 'right', color: '#fff' }}>{pct}%</span>
+              <span style={{ width: '40px', textAlign: 'right', color: '#fff' }}>{pct}%</span>
             </div>
           )
         })}
@@ -292,7 +323,7 @@ const PhysicalScanner = ({ position, rotation, lastPickAt }) => {
   useFrame(() => {
     if (!beamRef.current) return
     const elapsed = (Date.now() - (lastPickAt || 0)) / 1000
-    beamRef.current.visible = elapsed >= 0 && elapsed < 0.35
+    beamRef.current.visible = elapsed >= 0 && elapsed < 0.4
   })
 
   return (
@@ -335,8 +366,11 @@ const TrashBin = ({ position }) => (
 )
 
 export default function OperatorMonitors({
-  placedCounts = [4, 2, 3, 1],
-  activeLane = 1,
+  laneOrders = [],
+  activeLane = 0,
+  pickPhase = 'IDLE_AT_STATION',
+  currentTask = null,
+  projectedLane = null,
   isWrongSku = false,
   eStop = false,
   doorOpen = false,
@@ -352,7 +386,17 @@ export default function OperatorMonitors({
   const m2RotZ = -Math.PI / 2
   const m2RotX = -0.17
 
-  const telemetry = { placedCounts, activeLane, isWrongSku, eStop, doorOpen, kpis }
+  const telemetry = {
+    laneOrders,
+    activeLane,
+    pickPhase,
+    currentTask,
+    projectedLane,
+    isWrongSku,
+    eStop,
+    doorOpen,
+    kpis
+  }
 
   return (
     <group>

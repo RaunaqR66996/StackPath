@@ -14,16 +14,15 @@ export default function PalletRollerSet({
   isWrongSku,
   eStop,
   showProjectors,
-  isActiveLane,
-  placedCount,
+  isProjectedLane,
+  projectedSlot,
+  order,
   isDispatching
 }) {
   const rails = dim.railCenters.map((centerX, i) => (
     <RollerRail key={`rail-${i}`} position={[centerX, 0, 0]} dim={dim} />
   ))
 
-  // Roller top Z = railHeight (0.0889) + rollerDia (0.0508) + 0.005 = 0.1447
-  // Pallet center sits cleanly on top of rollers at 0.1447 + palletHeight/2 (0.075) = 0.2197
   const palletBaseZ = dim.railHeight + dim.rollerDia + 0.005 + dim.palletHeight / 2
 
   return (
@@ -40,9 +39,9 @@ export default function PalletRollerSet({
           isWrongSku={isWrongSku}
           eStop={eStop}
           showProjectors={showProjectors}
-          isActiveLane={isActiveLane}
-          laneIndex={setIndex - 1}
-          placedCount={placedCount}
+          isProjectedLane={isProjectedLane}
+          projectedSlot={projectedSlot}
+          order={order}
           isDispatching={isDispatching}
           position={[
             dim.setWidth / 2,

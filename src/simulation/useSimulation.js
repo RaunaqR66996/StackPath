@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { CARTONS_PER_PALLET, LANE_CONFIG, LANE_PLANS } from './palletPlan'
+import { createInitialWaveOrders } from './orderManifest'
 import {
   playFaultAlarm,
   playHydraulicWhoosh,
@@ -8,8 +8,7 @@ import {
 } from '../utils/sound'
 
 function formatTime() {
-  const d = new Date()
-  return d.toTimeString().slice(0, 8)
+  return new Date().toTimeString().slice(0, 8)
 }
 
 function getInitialQueryState() {
@@ -22,11 +21,29 @@ function getInitialQueryState() {
   const sku = params.get('sku') === 'wrong'
   const hud = !(params.get('hud') === '0' || params.get('hud') === 'false')
   const paused = params.get('paused') === '1' || params.get('paused') === 'true'
-  return { light, door, labels, sku, hud, paused }
+  const phase = params.get('phase')
+  return { light, door, labels, sku, hud, paused, phase }
 }
 
 export function useSimulation() {
   const initial = useMemo(() => getInitialQueryState(), [])
+  const initialOrders = useMemo(() => createInitialWaveOrders(), [])
+
+  const initialProjectTask = useMemo(() => {
+    if (initial.phase !== 'project') return null
+    const ord = initialOrders[1] // Lane 2 (Front Left) — great hero visibility
+    const slot = ord?.slots?.[ord.placedCount]
+    if (!ord || !slot) return null
+    return {
+      orderId: ord.orderId,
+      laneIndex: 1,
+      slotIndex: ord.placedCount,
+      slot,
+      lineIndex: slot.lineIndex,
+      stageStartedAt: performance.now(),
+      placeDuration: 950
+    }
+  }, [initial.phase, initialOrders])
 
   const [simRunning, setSimRunning] = useState(!initial.paused)
   const [simSpeed, setSimSpeed] = useState(1)
@@ -39,7 +56,7 @@ export function useSimulation() {
   const [cartonFlowUp, setCartonFlowUp] = useState(!initial.door)
 
   // Visual Layers
-  const [lightMode, setLightMode] = useState(initial.light || 'on') // 'on' | 'dim' | 'off'
+  const [lightMode, setLightMode] = useState(initial.light || 'on')
   const [showProjectors, setShowProjectors] = useState(true)
   const [showLabels, setShowLabels] = useState(Boolean(initial.labels))
   const [transparentMesh, setTransparentMesh] = useState(true)
@@ -48,192 +65,351 @@ export function useSimulation() {
   const [showAmrField, setShowAmrField] = useState(true)
   const [hudVisible, setHudVisible] = useState(initial.hud !== undefined ? initial.hud : true)
 
-  // Pallet & Pick State (mid-shift start for immediate 3D + AR depth)
-  const [placedCounts, setPlacedCounts] = useState([4, 2, 3, 1])
-  const [activeLane, setActiveLane] = useState(1)
-  const [flyingCarton, setFlyingCarton] = useState(null)
+  // 10-Order Wave & 5-Stage Authentic WMS Pick State
+  const [orders, setOrders] = useState(initialOrders)
+  const [laneOrderMap, setLaneOrderMap] = useState([
+    'ORD-1001',
+    'ORD-1002',
+    'ORD-1003',
+    'ORD-1004'
+  ])
+  const [activeLane, setActiveLane] = useState(initialProjectTask ? 1 : 0)
+  const [pickPhase, setPickPhase] = useState(
+    initialProjectTask ? 'PROJECTING_TARGET' : 'IDLE_AT_STATION'
+  )
+  const [currentTask, setCurrentTask] = useState(initialProjectTask)
+  const [projectedLane, setProjectedLane] = useState(initialProjectTask ? 1 : null)
   const [dispatchingLanes, setDispatchingLanes] = useState({})
   const [lastPickAt, setLastPickAt] = useState(0)
 
   // KPIs & Telemetry
-  const [totalPicks, setTotalPicks] = useState(10)
-  const [completedPallets, setCompletedPallets] = useState(3)
+  const [totalPicks, setTotalPicks] = useState(() =>
+    initialOrders.reduce((sum, o) => sum + o.placedCount, 0)
+  )
+  const [completedPallets, setCompletedPallets] = useState(0)
   const [wrongSkuCount, setWrongSkuCount] = useState(0)
-  const [orderCounters, setOrderCounters] = useState([0, 0, 0, 0])
-  const [events, setEvents] = useState([
-    {
-      id: 1,
-      time: formatTime(),
-      lane: 'SYS',
-      message: 'StackPath Digital Twin initialized — 4 lanes active',
-      level: 'info'
-    },
-    {
-      id: 2,
-      time: formatTime(),
-      lane: 'AMR',
-      message: '7 AMR units synced across 1-acre fulfillment grid',
-      level: 'success'
+  const [events, setEvents] = useState(() => {
+    const base = [
+      {
+        id: 1,
+        time: formatTime(),
+        lane: 'WMS',
+        message: 'Wave #01 loaded: 10 customer orders queued across 4 lanes',
+        level: 'info'
+      }
+    ]
+    if (initialProjectTask) {
+      base.unshift({
+        id: 2,
+        time: formatTime(),
+        lane: 'L2',
+        message: `Picked ${initialProjectTask.slot.sku} (${initialProjectTask.orderId}) — AR Projector ON → ${initialProjectTask.slot.slotCode}`,
+        level: 'success'
+      })
+    } else {
+      base.unshift({
+        id: 2,
+        time: formatTime(),
+        lane: 'SYS',
+        message: 'Projectors STANDBY (OFF) — Waiting for station box pick',
+        level: 'info'
+      })
     }
-  ])
+    return base
+  })
 
   const eventIdRef = useRef(3)
-  const flyingRef = useRef(null)
-  flyingRef.current = flyingCarton
+  const timersRef = useRef([])
+  const ordersRef = useRef(orders)
+  ordersRef.current = orders
+  const laneOrderMapRef = useRef(laneOrderMap)
+  laneOrderMapRef.current = laneOrderMap
+  const pickPhaseRef = useRef(pickPhase)
+  pickPhaseRef.current = pickPhase
+  const currentTaskRef = useRef(currentTask)
+  currentTaskRef.current = currentTask
+  const dispatchingRef = useRef(dispatchingLanes)
+  dispatchingRef.current = dispatchingLanes
+
+  const clearScheduledTimers = useCallback(() => {
+    timersRef.current.forEach((id) => clearTimeout(id))
+    timersRef.current = []
+  }, [])
+
+  const scheduleTimer = useCallback((fn, ms) => {
+    const id = setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id)
+      fn()
+    }, ms)
+    timersRef.current.push(id)
+    return id
+  }, [])
+
+  useEffect(() => clearScheduledTimers, [clearScheduledTimers])
 
   const pushEvent = useCallback((lane, message, level = 'info') => {
     const id = eventIdRef.current++
-    setEvents((prev) => [{ id, time: formatTime(), lane, message, level }, ...prev].slice(0, 8))
+    setEvents((prev) => [{ id, time: formatTime(), lane, message, level }, ...prev].slice(0, 10))
   }, [])
 
-  // Complete a lane dispatch after roll-out animation
+  // Dispatch completed pallet & induct next queued order from the 10-order wave
   const dispatchLane = useCallback(
     (laneIndex) => {
-      setDispatchingLanes((prev) => {
-        if (prev[laneIndex]) return prev
-        return { ...prev, [laneIndex]: { startedAt: performance.now(), progress: 0 } }
-      })
-      playPalletDispatch(soundEnabled)
-      pushEvent(`L${laneIndex + 1}`, `Pallet #${LANE_CONFIG[laneIndex].baseOrderNum + orderCounters[laneIndex]} wrapped & dispatched`, 'success')
+      const orderId = laneOrderMapRef.current[laneIndex]
+      if (!orderId || dispatchingRef.current[laneIndex]) return
 
-      const delay = Math.max(450, 1200 / simSpeed)
-      setTimeout(() => {
-        setPlacedCounts((prev) => {
+      setDispatchingLanes((prev) => ({ ...prev, [laneIndex]: { startedAt: performance.now() } }))
+      setOrders((prev) =>
+        prev.map((o) => (o.orderId === orderId ? { ...o, status: 'DISPATCHING' } : o))
+      )
+      playPalletDispatch(soundEnabled)
+      pushEvent(`L${laneIndex + 1}`, `${orderId} pallet wrapped & rolling to dispatch`, 'success')
+
+      const delay = Math.max(600, 1400 / simSpeed)
+      scheduleTimer(() => {
+        let nextOrderId = null
+        let remainingWaveCount = 0
+
+        setOrders((prev) => {
+          const nextQueued = prev.find((o) => o.status === 'QUEUED')
+          if (nextQueued) nextOrderId = nextQueued.orderId
+
+          const updated = prev.map((o) => {
+            if (o.orderId === orderId) {
+              return { ...o, status: 'COMPLETED', laneIndex: null }
+            }
+            if (nextQueued && o.orderId === nextQueued.orderId) {
+              return { ...o, status: 'ACTIVE', laneIndex }
+            }
+            return o
+          })
+
+          remainingWaveCount = updated.filter((o) => o.status !== 'COMPLETED').length
+          return updated
+        })
+
+        setLaneOrderMap((prev) => {
           const next = [...prev]
-          next[laneIndex] = 0
+          next[laneIndex] = nextOrderId
           return next
         })
-        setOrderCounters((prev) => {
-          const next = [...prev]
-          next[laneIndex] += 4
-          return next
-        })
+
         setCompletedPallets((c) => c + 1)
         setDispatchingLanes((prev) => {
           const copy = { ...prev }
           delete copy[laneIndex]
           return copy
         })
+
+        if (nextOrderId) {
+          pushEvent(`L${laneIndex + 1}`, `Inducted ${nextOrderId} onto Lane ${laneIndex + 1}`, 'info')
+        } else if (remainingWaveCount === 0) {
+          setPickPhase('WAVE_COMPLETE')
+          setProjectedLane(null)
+          pushEvent('WMS', 'All 10 Wave #01 orders completed & dispatched!', 'success')
+        }
       }, delay)
     },
-    [orderCounters, pushEvent, simSpeed, soundEnabled]
+    [pushEvent, scheduleTimer, simSpeed, soundEnabled]
   )
 
-  const completeFlyingPick = useCallback(
-    (laneIndex, slotIndex, slot) => {
-      setFlyingCarton(null)
-      setLastPickAt(Date.now())
-      setTotalPicks((p) => p + 1)
+  // Step A: Pick & scan next box from station → turns ONLY target lane's projector ON
+  const pickNextBox = useCallback(
+    (preferredLane = null) => {
+      if (eStop || isWrongSku || doorOpen) return false
+      if (pickPhaseRef.current !== 'IDLE_AT_STATION') return false
 
-      let shouldAutoDispatch = false
-      setPlacedCounts((prev) => {
-        const next = [...prev]
-        const updated = Math.min(CARTONS_PER_PALLET, next[laneIndex] + 1)
-        next[laneIndex] = updated
-        if (updated >= CARTONS_PER_PALLET) {
-          shouldAutoDispatch = true
-        }
-        return next
-      })
+      const currentMap = laneOrderMapRef.current
+      const currentOrders = ordersRef.current
+      const disp = dispatchingRef.current
 
-      pushEvent(
-        `L${laneIndex + 1}`,
-        `Placed ${slot.sku} (${slot.label}) at Layer ${slot.layer + 1}`,
-        'info'
-      )
-
-      if (shouldAutoDispatch) {
-        setTimeout(() => dispatchLane(laneIndex), Math.max(300, 650 / simSpeed))
+      const findOrderOnLane = (lIdx) => {
+        const oid = currentMap[lIdx]
+        if (!oid || disp[lIdx]) return null
+        const ord = currentOrders.find((o) => o.orderId === oid)
+        if (!ord || ord.status !== 'ACTIVE' || ord.placedCount >= ord.totalQty) return null
+        return ord
       }
 
-      // Advance activeLane to next available non-full lane
-      setActiveLane((curr) => {
-        for (let step = 1; step <= 4; step++) {
-          const cand = (laneIndex + step) % 4
-          if (!dispatchingLanes[cand]) return cand
+      let chosenLane = preferredLane !== null ? preferredLane : activeLane
+      let chosenOrder = findOrderOnLane(chosenLane)
+
+      if (!chosenOrder) {
+        for (let offset = 1; offset <= 4; offset++) {
+          const candLane = (chosenLane + offset) % 4
+          const candOrd = findOrderOnLane(candLane)
+          if (candOrd) {
+            chosenLane = candLane
+            chosenOrder = candOrd
+            break
+          }
         }
-        return (curr + 1) % 4
-      })
-    },
-    [dispatchLane, dispatchingLanes, pushEvent, simSpeed]
-  )
-
-  const stepPick = useCallback(
-    (targetLane = null) => {
-      if (eStop || isWrongSku || doorOpen || flyingRef.current) return false
-
-      // Find an eligible lane that isn't full or dispatching
-      let chosen = targetLane !== null ? targetLane : activeLane
-      if (placedCounts[chosen] >= CARTONS_PER_PALLET || dispatchingLanes[chosen]) {
-        const fallback = placedCounts.findIndex(
-          (count, idx) => count < CARTONS_PER_PALLET && !dispatchingLanes[idx]
-        )
-        if (fallback === -1) return false
-        chosen = fallback
       }
 
-      const slotIndex = placedCounts[chosen]
-      const slot = LANE_PLANS[chosen][slotIndex]
+      if (!chosenOrder) {
+        const anyIncomplete = currentOrders.some((o) => o.status !== 'COMPLETED')
+        if (!anyIncomplete) {
+          setPickPhase('WAVE_COMPLETE')
+          setProjectedLane(null)
+        }
+        return false
+      }
+
+      const slotIndex = chosenOrder.placedCount
+      const slot = chosenOrder.slots[slotIndex]
       if (!slot) return false
 
-      setActiveLane(chosen)
-      playScanBeep(soundEnabled)
-
-      const duration = Math.max(260, 820 / simSpeed)
-      const pickJob = {
-        id: Date.now() + Math.random(),
-        laneIndex: chosen,
+      const task = {
+        orderId: chosenOrder.orderId,
+        laneIndex: chosenLane,
         slotIndex,
         slot,
-        startTime: performance.now(),
-        duration
+        lineIndex: slot.lineIndex,
+        stageStartedAt: performance.now(),
+        placeDuration: Math.max(450, 950 / simSpeed)
       }
-      setFlyingCarton(pickJob)
 
-      setTimeout(() => {
-        completeFlyingPick(chosen, slotIndex, slot)
-      }, duration)
+      setActiveLane(chosenLane)
+      setCurrentTask(task)
+      setProjectedLane(null) // Still OFF while scanning at station!
+      setPickPhase('PICKED_AT_STATION')
+      setLastPickAt(Date.now())
+      playScanBeep(soundEnabled)
+
+      // Brief scan beat before overhead AR projector illuminates target pallet slot
+      const scanMs = Math.max(240, 480 / simSpeed)
+      scheduleTimer(() => {
+        if (!currentTaskRef.current || pickPhaseRef.current !== 'PICKED_AT_STATION') return
+        setCurrentTask((prev) => (prev ? { ...prev, stageStartedAt: performance.now() } : prev))
+        setProjectedLane(chosenLane)
+        setPickPhase('PROJECTING_TARGET')
+        pushEvent(
+          `L${chosenLane + 1}`,
+          `Picked ${slot.sku} (${chosenOrder.orderId}) → Projector ON [${slot.slotCode}]`,
+          'info'
+        )
+      }, scanMs)
 
       return true
     },
-    [
-      activeLane,
-      completeFlyingPick,
-      dispatchingLanes,
-      doorOpen,
-      eStop,
-      isWrongSku,
-      placedCounts,
-      simSpeed,
-      soundEnabled
-    ]
+    [activeLane, doorOpen, eStop, isWrongSku, pushEvent, scheduleTimer, simSpeed, soundEnabled]
   )
 
-  // Continuous automatic picking loop
+  // Step B: Place picked box onto illuminated target slot → turns projector OFF
+  const confirmPlacement = useCallback(() => {
+    if (eStop || isWrongSku || doorOpen) return false
+    if (pickPhaseRef.current !== 'PROJECTING_TARGET') return false
+    const task = currentTaskRef.current
+    if (!task) return false
+
+    const placeMs = Math.max(450, 950 / simSpeed)
+    setCurrentTask((prev) =>
+      prev ? { ...prev, stageStartedAt: performance.now(), placeDuration: placeMs } : prev
+    )
+    setPickPhase('PLACING_ON_PALLET')
+
+    scheduleTimer(() => {
+      const { orderId, laneIndex, slot, lineIndex } = task
+      let laneCompleted = false
+
+      setOrders((prev) =>
+        prev.map((ord) => {
+          if (ord.orderId !== orderId) return ord
+          const nextPlaced = Math.min(ord.totalQty, ord.placedCount + 1)
+          const nextLines = ord.lines.map((ln) =>
+            ln.lineIndex === lineIndex
+              ? { ...ln, pickedQty: Math.min(ln.qty, ln.pickedQty + 1) }
+              : ln
+          )
+          if (nextPlaced >= ord.totalQty) {
+            laneCompleted = true
+          }
+          return { ...ord, placedCount: nextPlaced, lines: nextLines }
+        })
+      )
+
+      setTotalPicks((p) => p + 1)
+      setCurrentTask(null)
+      setProjectedLane(null) // Projector turns OFF once placed!
+      setPickPhase('IDLE_AT_STATION')
+
+      pushEvent(
+        `L${laneIndex + 1}`,
+        `Placed ${slot.sku} at ${slot.slotCode} (L${slot.layer + 1}) — Projector OFF`,
+        'success'
+      )
+
+      // Advance active lane to next lane for balanced multi-order picking
+      setActiveLane((laneIndex + 1) % 4)
+
+      if (laneCompleted) {
+        scheduleTimer(() => dispatchLane(laneIndex), Math.max(300, 550 / simSpeed))
+      }
+    }, placeMs)
+
+    return true
+  }, [dispatchLane, doorOpen, eStop, isWrongSku, pushEvent, scheduleTimer, simSpeed])
+
+  // Automated WMS pacing loop
   useEffect(() => {
     if (!simRunning || eStop || isWrongSku || doorOpen) return undefined
-    const intervalMs = Math.max(500, 2150 / simSpeed)
-    const timer = setInterval(() => {
-      if (!flyingRef.current) {
-        stepPick()
-      }
-    }, intervalMs)
-    return () => clearInterval(timer)
-  }, [simRunning, simSpeed, eStop, isWrongSku, doorOpen, stepPick])
 
-  // Safety & Actuator handlers
+    if (pickPhase === 'IDLE_AT_STATION') {
+      const id = scheduleTimer(() => {
+        pickNextBox()
+      }, Math.max(450, 1050 / simSpeed))
+      return () => clearTimeout(id)
+    }
+
+    if (pickPhase === 'PROJECTING_TARGET') {
+      const id = scheduleTimer(() => {
+        confirmPlacement()
+      }, Math.max(750, 1650 / simSpeed))
+      return () => clearTimeout(id)
+    }
+
+    return undefined
+  }, [
+    simRunning,
+    simSpeed,
+    eStop,
+    isWrongSku,
+    doorOpen,
+    pickPhase,
+    pickNextBox,
+    confirmPlacement,
+    scheduleTimer
+  ])
+
+  const restartWave = useCallback(() => {
+    clearScheduledTimers()
+    const fresh = createInitialWaveOrders()
+    setOrders(fresh)
+    setLaneOrderMap(['ORD-1001', 'ORD-1002', 'ORD-1003', 'ORD-1004'])
+    setActiveLane(0)
+    setCurrentTask(null)
+    setProjectedLane(null)
+    setDispatchingLanes({})
+    setPickPhase('IDLE_AT_STATION')
+    setIsWrongSku(false)
+    setTotalPicks(fresh.reduce((s, o) => s + o.placedCount, 0))
+    setCompletedPallets(0)
+    pushEvent('WMS', 'Wave #01 reset: 10 orders ready — Projectors STANDBY', 'info')
+  }, [clearScheduledTimers, pushEvent])
+
   const toggleEStop = useCallback(() => {
     setEStop((prev) => {
       const next = !prev
       if (next) {
+        clearScheduledTimers()
         playFaultAlarm(soundEnabled)
-        pushEvent('SAFE', 'EMERGENCY STOP ENGAGED — All motion halted', 'error')
+        pushEvent('SAFE', 'EMERGENCY STOP ENGAGED — All actuators halted', 'error')
       } else {
         pushEvent('SAFE', 'E-Stop cleared — Station ready', 'success')
       }
       return next
     })
-  }, [pushEvent, soundEnabled])
+  }, [clearScheduledTimers, pushEvent, soundEnabled])
 
   const triggerWrongSku = useCallback(() => {
     setIsWrongSku((prev) => {
@@ -241,13 +417,14 @@ export function useSimulation() {
       if (next) {
         setWrongSkuCount((c) => c + 1)
         playFaultAlarm(soundEnabled)
-        pushEvent(`L${activeLane + 1}`, 'Wrong SKU scanned — AR laser fault interlock', 'error')
+        const targetLane = projectedLane !== null ? projectedLane : activeLane
+        pushEvent(`L${targetLane + 1}`, 'Wrong SKU scanned — AR target fault HOLD', 'error')
       } else {
-        pushEvent(`L${activeLane + 1}`, 'SKU verification cleared — Resuming pick', 'success')
+        pushEvent('WMS', 'SKU mismatch cleared — Resuming pick sequence', 'success')
       }
       return next
     })
-  }, [activeLane, pushEvent, soundEnabled])
+  }, [activeLane, projectedLane, pushEvent, soundEnabled])
 
   const toggleDoor = useCallback(() => {
     if (eStop) {
@@ -258,12 +435,11 @@ export function useSimulation() {
       const next = !prev
       playHydraulicWhoosh(soundEnabled)
       if (next) {
-        // Interlock: retract carton flow bed when front door opens for pallet mode
         setCartonFlowUp(false)
         pushEvent('DOOR', 'Front door OPEN (Pallet Mode) — Flow bed retracted', 'warn')
       } else {
         setCartonFlowUp(true)
-        pushEvent('DOOR', 'Front door CLOSED (Pick Mode) — Flow bed raised', 'info')
+        pushEvent('DOOR', 'Front door CLOSED (Pick Mode) — Flow bed active', 'info')
       }
       return next
     })
@@ -281,7 +457,7 @@ export function useSimulation() {
     setCartonFlowUp((prev) => {
       const next = !prev
       playHydraulicWhoosh(soundEnabled)
-      pushEvent('BED', next ? 'Carton Flow Bed raised to pick height' : 'Carton Flow Bed retracted', 'info')
+      pushEvent('BED', next ? 'Carton Flow Bed raised' : 'Carton Flow Bed retracted', 'info')
       return next
     })
   }, [doorOpen, eStop, pushEvent, soundEnabled])
@@ -291,41 +467,46 @@ export function useSimulation() {
   }, [])
 
   const cycleSpeed = useCallback(() => {
-    setSimSpeed((prev) => (prev === 1 ? 2 : prev === 2 ? 4 : 1))
+    setSimSpeed((prev) => (prev === 0.5 ? 1 : prev === 1 ? 2 : 0.5))
   }, [])
 
-  const resetAllPallets = useCallback(() => {
-    setFlyingCarton(null)
-    setPlacedCounts([0, 0, 0, 0])
-    setActiveLane(0)
-    setIsWrongSku(false)
-    pushEvent('SYS', 'All 4 pallet lanes cleared & reset', 'info')
-  }, [pushEvent])
+  const laneOrders = useMemo(
+    () =>
+      laneOrderMap.map((oid) => (oid ? orders.find((o) => o.orderId === oid) || null : null)),
+    [laneOrderMap, orders]
+  )
 
   const kpis = useMemo(() => {
-    const placedSum = placedCounts.reduce((acc, n) => acc + n, 0)
-    const avgFillPct = Math.round((placedSum / (CARTONS_PER_PALLET * 4)) * 100)
-    const picksPerHour = eStop || isWrongSku || doorOpen || !simRunning ? 0 : Math.round(640 * simSpeed)
+    const completedOrdersCount = orders.filter((o) => o.status === 'COMPLETED').length
+    const activeSlotsSum = laneOrders.reduce((s, o) => s + (o ? o.totalQty : 0), 0)
+    const activePlacedSum = laneOrders.reduce((s, o) => s + (o ? o.placedCount : 0), 0)
+    const avgFillPct = activeSlotsSum > 0 ? Math.round((activePlacedSum / activeSlotsSum) * 100) : 100
+
+    const picksPerHour =
+      eStop || isWrongSku || doorOpen || !simRunning || pickPhase === 'WAVE_COMPLETE'
+        ? 0
+        : Math.round(520 * simSpeed)
+
     const accuracyDenom = Math.max(1, totalPicks + wrongSkuCount)
     const accuracyPct = Number(((totalPicks / accuracyDenom) * 100).toFixed(1))
-    const activeOrders = LANE_CONFIG.map(
-      (cfg, idx) => `#ORD-${cfg.baseOrderNum + orderCounters[idx]}`
-    )
-    const laneWeights = placedCounts.map((count, idx) => {
+
+    const laneWeights = laneOrders.map((ord) => {
+      if (!ord) return 0
       let kg = 0
-      for (let i = 0; i < count; i++) {
-        kg += LANE_PLANS[idx][i]?.weightKg || 0
+      for (let i = 0; i < ord.placedCount; i++) {
+        kg += ord.slots[i]?.weightKg || 0
       }
       return Number(kg.toFixed(1))
     })
 
     return {
+      completedOrdersCount,
+      totalOrdersCount: orders.length,
       totalPicks,
       completedPallets,
       picksPerHour,
       avgFillPct,
       accuracyPct,
-      activeOrders,
       laneWeights,
       activeAmrCount: eStop ? 0 : 7
     }
@@ -334,8 +515,9 @@ export function useSimulation() {
     doorOpen,
     eStop,
     isWrongSku,
-    orderCounters,
-    placedCounts,
+    laneOrders,
+    orders,
+    pickPhase,
     simRunning,
     simSpeed,
     totalPicks,
@@ -346,9 +528,15 @@ export function useSimulation() {
     if (eStop) return { label: 'E-STOP ACTIVE', tone: 'error' }
     if (isWrongSku) return { label: 'SKU MISMATCH', tone: 'error' }
     if (doorOpen) return { label: 'PALLET MODE', tone: 'warn' }
-    if (!simRunning) return { label: 'PAUSED', tone: 'muted' }
-    return { label: 'AUTO PICKING', tone: 'success' }
-  }, [doorOpen, eStop, isWrongSku, simRunning])
+    if (pickPhase === 'WAVE_COMPLETE') return { label: 'WAVE COMPLETE', tone: 'success' }
+    if (pickPhase === 'PROJECTING_TARGET') {
+      return { label: `PROJECTOR ON → L${(projectedLane ?? 0) + 1}`, tone: 'success' }
+    }
+    if (pickPhase === 'PICKED_AT_STATION') return { label: 'SCANNING AT STATION', tone: 'warn' }
+    if (pickPhase === 'PLACING_ON_PALLET') return { label: 'PLACING ON PALLET', tone: 'success' }
+    if (!simRunning) return { label: 'PAUSED (STANDBY)', tone: 'muted' }
+    return { label: 'READY AT STATION', tone: 'muted' }
+  }, [doorOpen, eStop, isWrongSku, pickPhase, projectedLane, simRunning])
 
   return {
     // States
@@ -378,22 +566,27 @@ export function useSimulation() {
     setShowAmrField,
     hudVisible,
     setHudVisible,
-    placedCounts,
+    orders,
+    laneOrders,
+    laneOrderMap,
     activeLane,
     setActiveLane,
-    flyingCarton,
+    pickPhase,
+    currentTask,
+    projectedLane,
     dispatchingLanes,
     lastPickAt,
     kpis,
     systemStatus,
     events,
     // Actions
-    stepPick,
+    pickNextBox,
+    confirmPlacement,
     dispatchLane,
+    restartWave,
     toggleEStop,
     triggerWrongSku,
     toggleDoor,
-    toggleCartonFlow,
-    resetAllPallets
+    toggleCartonFlow
   }
 }
