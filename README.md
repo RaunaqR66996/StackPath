@@ -1,6 +1,8 @@
 # StackPath — 3D Goods-to-Person (G2P) Pick Station & AR Palletizing Digital Twin
 
-![StackPath 3D G2P Pick Station Overview](docs/images/hero-overview.png)
+![StackPath Overhead AR Projector Lighting Up](docs/images/projector-demo.gif)
+
+*Pick-triggered overhead AR laser palletizing on Lane 2 (`#7417606` • `CR333A`): projectors remain in standby until a carton is scanned at the station, then illuminate the exact Layer-2 target footprint and supporting carton underneath before turning off upon placement.*
 
 ## What is StackPath?
 
@@ -17,6 +19,13 @@ It models an end-to-end fulfillment workflow inside a **9 ft (2.74 m) hydraulic 
 ---
 
 ## Visual Showcase
+
+### Full 3D Pick Station & 1-Acre Overview
+Wide-angle view of the 9 ft hydraulic pick station, 4 palletizing roller lanes with overhead AR laser booms, Carton Flow Bed, and the connected 1-acre AMR storage field.
+
+![StackPath 3D G2P Pick Station Overview](docs/images/hero-overview.png)
+
+---
 
 ### Night Shift AR Laser Palletizing
 Overhead projectors illuminate the exact next carton footprint, dimensions, and SKU directly on top of the active wooden pallet layer while completed cartons rest on instanced rubber roller rails.
