@@ -8,7 +8,7 @@ const Callout = ({ position, text, type = 'default' }) => {
   if (type === 'green') className += ' green'
 
   return (
-    <Html position={position} center zIndexRange={[100, 0]}>
+    <Html position={position} center zIndexRange={[5, 0]} style={{ pointerEvents: 'none' }}>
       <div className={className}>{text}</div>
     </Html>
   )
@@ -16,25 +16,23 @@ const Callout = ({ position, text, type = 'default' }) => {
 
 export default function SystemLabels({ dim }) {
   const { numSets, setWidth, setLength, gap, totalWidth } = dim
-  
+
   const labels = []
-  
   let currentX = 0
+
   for (let i = 0; i < numSets; i++) {
-    // Set label
     labels.push(
-      <Callout key={`set-lbl-${i}`} position={[currentX + setWidth / 2, setLength + 0.2, 0.5]} text={`SET ${i + 1}`} type="yellow" />
+      <Callout key={`set-lbl-${i}`} position={[currentX + setWidth / 2, setLength + 0.2, 0.55]} text={`LANE ${i + 1}`} type="yellow" />
     )
-    
-    // Gap label
+
     if (i < numSets - 1) {
-      const isMiddleGap = (i === 1)
+      const isMiddleGap = i === 1
       const currentGapWidth = isMiddleGap ? dim.middleGap : gap
-      const gapText = isMiddleGap ? "2.2 m / 7.2 FT WALKING GAP" : "914.4 mm / 3 FT MIN GAP"
-      
+      const gapText = isMiddleGap ? '2.2 m / 7.2 FT WALKWAY' : '914.4 mm / 3 FT GAP'
+
       labels.push(
-        <Callout key={`gap-lbl-${i}`} position={[currentX + setWidth + currentGapWidth / 2, setLength / 2, 0.1]} text={gapText} />,
-        <Callout key={`walk-lbl-${i}`} position={[currentX + setWidth + currentGapWidth / 2, setLength / 2 - 0.5, 0.1]} text="OPERATOR WALKWAY / SERVICE GAP" type="green" />
+        <Callout key={`gap-lbl-${i}`} position={[currentX + setWidth + currentGapWidth / 2, setLength / 2, 0.12]} text={gapText} />,
+        <Callout key={`walk-lbl-${i}`} position={[currentX + setWidth + currentGapWidth / 2, setLength / 2 - 0.5, 0.12]} text="OPERATOR SERVICE GAP" type="green" />
       )
       currentX += setWidth + currentGapWidth
     } else {
@@ -45,9 +43,9 @@ export default function SystemLabels({ dim }) {
   return (
     <group>
       {labels}
-      <Callout position={[totalWidth / 2, -0.5, 0.8]} text="FLOOR FIXED PALLET ROLLERS" type="yellow" />
-      <Callout position={[totalWidth / 2, -0.5, 0.6]} text="4 PALLET ROLLER SETS" />
-      <Callout position={[totalWidth / 2, setLength / 2, 0.8]} text="DO NOT WALK ON ROLLERS" type="red" />
+      <Callout position={[totalWidth / 2, -0.5, 0.85]} text="FLOOR FIXED PALLET ROLLERS" type="yellow" />
+      <Callout position={[totalWidth / 2, -0.5, 0.62]} text="4 AR-GUIDED BUILD LANES" />
+      <Callout position={[totalWidth / 2, setLength / 2, 0.85]} text="DO NOT WALK ON ROLLERS" type="red" />
     </group>
   )
 }

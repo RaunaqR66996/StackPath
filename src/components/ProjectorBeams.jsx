@@ -1,126 +1,187 @@
-import React from 'react'
+import React, { useMemo, useRef } from 'react'
+import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const ProjectorBoom = ({ mountPoint, targetPoint, supportPoint, isWrongSku }) => {
+const ProjectorBoom = ({ mountPoint, targetPoint, supportPoint, isWrongSku, eStop, isActive }) => {
+  const beamMatRef = useRef()
+  const scanRingRef = useRef()
+
   const start = new THREE.Vector3(...mountPoint)
-  const target = new THREE.Vector3(targetPoint[0], targetPoint[1], mountPoint[2]) 
+  const target = new THREE.Vector3(targetPoint[0], targetPoint[1], mountPoint[2])
   const support = new THREE.Vector3(supportPoint[0], supportPoint[1], mountPoint[2])
-  
-  // Main boom from cage to target
+
   const distToTarget = start.distanceTo(target)
   const midPoint = start.clone().lerp(target, 0.5)
   const angle = Math.atan2(target.y - start.y, target.x - start.x)
 
-  // Cross beam from support pillar to target
   const crossDist = support.distanceTo(target)
   const crossMid = support.clone().lerp(target, 0.5)
   const crossAngle = Math.atan2(target.y - support.y, target.x - support.x)
 
-  const lightColor = isWrongSku ? "#ff1f1f" : "#39ff14"
+  // Explicit Object3D target so SpotLight aims straight down at the pallet
+  const lightTarget = useMemo(() => new THREE.Object3D(), [])
+
+  const isFault = eStop || (isWrongSku && isActive)
+  const lightColor = isFault ? '#ff1f1f' : '#39ff14'
+
+  useFrame((state) => {
+    const t = state.clock.elapsedTime
+    if (beamMatRef.current) {
+      if (isFault) {
+        beamMatRef.current.opacity = 0.09 + 0.08 * Math.abs(Math.sin(t * 7))
+      } else if (isActive) {
+        beamMatRef.current.opacity = 0.1 + 0.04 * Math.sin(t * 3.5)
+      } else {
+        beamMatRef.current.opacity = 0.04
+      }
+    }
+    if (scanRingRef.current) {
+      if (isActive && !eStop) {
+        const phase = (t * 0.85) % 1
+        scanRingRef.current.position.z = -0.35 - phase * (mountPoint[2] - 0.75)
+        const s = 0.25 + phase * 0.75
+        scanRingRef.current.scale.set(s, s, 1)
+        scanRingRef.current.visible = true
+      } else {
+        scanRingRef.current.visible = false
+      }
+    }
+  })
 
   return (
     <group>
-      {/* Main Horizontal Support beam (from cage to projector) */}
+      {/* Target anchor on floor directly under projector */}
+      <primitive object={lightTarget} position={[targetPoint[0], targetPoint[1], 0.25]} />
+
+      {/* Main Horizontal Boom */}
       <mesh position={midPoint} rotation={[0, 0, angle]} castShadow>
-        <boxGeometry args={[distToTarget, 0.05, 0.1]} />
-        <meshStandardMaterial color="#fbbf24" roughness={0.7} metalness={0.4} />
+        <boxGeometry args={[distToTarget, 0.055, 0.1]} />
+        <meshStandardMaterial color="#fbbf24" roughness={0.55} metalness={0.45} />
       </mesh>
 
-      {/* Cross Beam (from vertical pillar to projector) */}
+      {/* Cross Support Beam */}
       <mesh position={crossMid} rotation={[0, 0, crossAngle]} castShadow>
-        <boxGeometry args={[crossDist, 0.05, 0.1]} />
-        <meshStandardMaterial color="#fbbf24" roughness={0.7} metalness={0.4} />
+        <boxGeometry args={[crossDist, 0.055, 0.1]} />
+        <meshStandardMaterial color="#fbbf24" roughness={0.55} metalness={0.45} />
       </mesh>
 
-      {/* Vertical Support Pillar (Floor to Boom, located safely at the side) */}
+      {/* Vertical Support Pillar */}
       <mesh position={[support.x, support.y, mountPoint[2] / 2]} castShadow receiveShadow>
         <boxGeometry args={[0.08, 0.08, mountPoint[2]]} />
-        <meshStandardMaterial color="#fbbf24" roughness={0.7} metalness={0.4} />
+        <meshStandardMaterial color="#fbbf24" roughness={0.55} metalness={0.45} />
       </mesh>
-      
-      {/* Base plate for the vertical pillar */}
-      <mesh position={[support.x, support.y, 0.01]} castShadow>
-        <boxGeometry args={[0.2, 0.2, 0.02]} />
-        <meshStandardMaterial color="#333" />
+
+      {/* Pillar Base Plate */}
+      <mesh position={[support.x, support.y, 0.01]} castShadow receiveShadow>
+        <boxGeometry args={[0.22, 0.22, 0.02]} />
+        <meshStandardMaterial color="#374151" metalness={0.5} roughness={0.6} />
       </mesh>
-      
-      {/* Mount plate at the cage */}
+
+      {/* Cage Mount Plate */}
       <mesh position={start} castShadow>
-        <boxGeometry args={[0.15, 0.15, 0.15]} />
-        <meshStandardMaterial color="#333" />
+        <boxGeometry args={[0.16, 0.16, 0.15]} />
+        <meshStandardMaterial color="#374151" metalness={0.5} roughness={0.6} />
       </mesh>
-      
-      {/* Projector Fixture positioned exactly at the target point */}
+
+      {/* Overhead AR Laser Projector Housing */}
       <group position={target}>
-        <mesh position={[0, 0, -0.1]} rotation={[Math.PI/2, 0, 0]} castShadow>
-          <cylinderGeometry args={[0.08, 0.12, 0.2, 16]} />
-          <meshStandardMaterial color="#111" roughness={0.8} />
+        <mesh position={[0, 0, -0.1]} rotation={[Math.PI / 2, 0, 0]} castShadow>
+          <cylinderGeometry args={[0.08, 0.125, 0.2, 16]} />
+          <meshStandardMaterial color="#18181b" roughness={0.5} metalness={0.6} />
         </mesh>
-        
-        <mesh position={[0, 0, -0.201]}>
-          <circleGeometry args={[0.07, 16]} />
+
+        {/* Glowing Optical Lens */}
+        <mesh position={[0, 0, -0.201]} rotation={[Math.PI, 0, 0]}>
+          <circleGeometry args={[0.072, 16]} />
           <meshBasicMaterial color={lightColor} />
         </mesh>
 
         <spotLight
-          position={[0, 0, -0.2]}
-          angle={0.4}
-          penumbra={0.4}
-          intensity={40}
-          distance={10}
+          position={[0, 0, -0.21]}
+          target={lightTarget}
+          angle={0.42}
+          penumbra={0.5}
+          intensity={isActive || isFault ? 48 : 16}
+          distance={9}
           color={lightColor}
-          castShadow
+          castShadow={isActive}
         />
 
-        {/* Volumetric Laser Beam (Neon Green or Red) - Rectangular Pyramid matching the pallet */}
-        <group 
-          position={[0, 0, -mountPoint[2] / 2]} 
+        {/* Volumetric Laser Pyramid */}
+        <group
+          position={[0, 0, -mountPoint[2] / 2]}
           scale={[1.0 / 1.1313, 1.2 / 1.1313, 1]}
         >
           <mesh rotation={[Math.PI / 2, Math.PI / 4, 0]}>
-            <cylinderGeometry args={[0.02, 0.8, mountPoint[2], 4, 1, true]} />
-            <meshBasicMaterial 
-              color={lightColor} 
-              transparent 
-              opacity={0.08} 
-              depthWrite={false} 
-              blending={THREE.AdditiveBlending} 
+            <cylinderGeometry args={[0.025, 0.82, mountPoint[2], 4, 1, true]} />
+            <meshBasicMaterial
+              ref={beamMatRef}
+              color={lightColor}
+              transparent
+              opacity={isActive ? 0.11 : 0.04}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
               side={THREE.DoubleSide}
             />
           </mesh>
         </group>
+
+        {/* Animated Scan Pulse Frame descending onto active pallet */}
+        <mesh ref={scanRingRef} position={[0, 0, -1.0]}>
+          <ringGeometry args={[0.58, 0.62, 4]} />
+          <meshBasicMaterial
+            color={lightColor}
+            transparent
+            opacity={0.45}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            side={THREE.DoubleSide}
+          />
+        </mesh>
       </group>
     </group>
   )
 }
 
-export default function ProjectorBeams({ isWrongSku }) {
-  const zHeight = 2.7432 + 0.05 // Mounted slightly above the top of the 9ft cage
+export default function ProjectorBeams({ isWrongSku, eStop, activeLane = 1 }) {
+  const zHeight = 2.7432 + 0.05
 
-  // Calculate target points (centers of the 4 pallets)
-  const t1 = [-3.919, -0.160, 0]
-  const t2 = [-1.735, -3.690, 0]
-  const t3 = [1.735, -3.690, 0]
-  const t4 = [3.919, -0.160, 0]
-
-  // Safe support pillar locations (to the side of the pallets, entirely out of walkways and aisles)
-  const s1 = [-3.919, 0.500]   // Back side of left pallet lane
-  const s2 = [-2.400, -3.690]  // Left side of front-left pallet lane
-  const s3 = [2.400, -3.690]   // Right side of front-right pallet lane
-  const s4 = [3.919, 0.500]    // Back side of right pallet lane
-
-  // Mount points on the cage top edges
-  const m1 = [-1.5, -0.160, zHeight] // Left side
-  const m2 = [-1.5, -1.1, zHeight]   // Front left corner
-  const m3 = [1.5, -1.1, zHeight]    // Front right corner
-  const m4 = [1.5, -0.160, zHeight]  // Right side
+  const booms = [
+    {
+      mountPoint: [-1.5, -0.16, zHeight],
+      targetPoint: [-3.919, -0.16, 0],
+      supportPoint: [-3.919, 0.5]
+    },
+    {
+      mountPoint: [-1.5, -1.1, zHeight],
+      targetPoint: [-1.735, -3.69, 0],
+      supportPoint: [-2.4, -3.69]
+    },
+    {
+      mountPoint: [1.5, -1.1, zHeight],
+      targetPoint: [1.735, -3.69, 0],
+      supportPoint: [2.4, -3.69]
+    },
+    {
+      mountPoint: [1.5, -0.16, zHeight],
+      targetPoint: [3.919, -0.16, 0],
+      supportPoint: [3.919, 0.5]
+    }
+  ]
 
   return (
     <group>
-      <ProjectorBoom mountPoint={m1} targetPoint={t1} supportPoint={s1} isWrongSku={isWrongSku} />
-      <ProjectorBoom mountPoint={m2} targetPoint={t2} supportPoint={s2} isWrongSku={isWrongSku} />
-      <ProjectorBoom mountPoint={m3} targetPoint={t3} supportPoint={s3} isWrongSku={isWrongSku} />
-      <ProjectorBoom mountPoint={m4} targetPoint={t4} supportPoint={s4} isWrongSku={isWrongSku} />
+      {booms.map((b, idx) => (
+        <ProjectorBoom
+          key={`boom-${idx}`}
+          mountPoint={b.mountPoint}
+          targetPoint={b.targetPoint}
+          supportPoint={b.supportPoint}
+          isWrongSku={isWrongSku}
+          eStop={eStop}
+          isActive={idx === activeLane}
+        />
+      ))}
     </group>
   )
 }

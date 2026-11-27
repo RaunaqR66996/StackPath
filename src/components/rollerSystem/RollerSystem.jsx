@@ -1,15 +1,15 @@
-import React, { useState } from 'react'
+import React from 'react'
 import PalletRollerSet from './PalletRollerSet'
 import FloorGaps from './FloorGaps'
 import SystemLabels from './SystemLabels'
 
 export const SYS_DIM = {
   numSets: 4,
-  setWidth: 1.270,
+  setWidth: 1.27,
   setLength: 1.8288,
   gap: 0.9144,
-  middleGap: 2.2, // Expanded middle gap for walking
-  totalWidth: 9.1088, // 4*1.27 + 2*0.9144 + 2.2
+  middleGap: 2.2,
+  totalWidth: 9.1088,
   railWidth: 0.0762,
   railHeight: 0.0889,
   rollerDia: 0.0508,
@@ -22,44 +22,56 @@ export const SYS_DIM = {
   anchorDia: 0.0095,
   palletWidth: 1.016,
   palletDepth: 1.2192,
-  palletHeight: 0.150,
+  palletHeight: 0.15,
   railCenters: [0.2032, 0.4826, 0.7874, 1.0668]
 }
 
-export default function RollerSystem({ position, showLabels, showPallets, transparentPallets, isWrongSku }) {
+export default function RollerSystem({
+  position,
+  showLabels,
+  showPallets,
+  transparentPallets,
+  isWrongSku,
+  eStop,
+  showProjectors,
+  activeLane = 1,
+  placedCounts = [4, 2, 3, 1],
+  dispatchingLanes = {}
+}) {
   const sets = []
   const gaps = []
 
   let currentX = 0
   for (let i = 0; i < SYS_DIM.numSets; i++) {
-    // Set 1 and Set 4 extend backwards to reach the cage side openings.
-    // The roller system is at Y = -4.6. The cage side opening extends to Y = 0.65.
-    // Length needed = 4.6 + 0.65 = 5.25.
-    const isSideSet = (i === 0 || i === 3)
+    const isSideSet = i === 0 || i === 3
     const customLength = isSideSet ? 5.25 : SYS_DIM.setLength
 
     sets.push(
-      <PalletRollerSet 
-        key={`set-${i}`} 
-        position={[currentX, 0, 0]} 
-        dim={{ ...SYS_DIM, setLength: customLength }} 
+      <PalletRollerSet
+        key={`set-${i}`}
+        position={[currentX, 0, 0]}
+        dim={{ ...SYS_DIM, setLength: customLength }}
         setIndex={i + 1}
         showPallets={showPallets}
         transparentPallets={transparentPallets}
         isWrongSku={isWrongSku}
+        eStop={eStop}
+        showProjectors={showProjectors}
+        isActiveLane={i === activeLane}
+        placedCount={placedCounts[i] || 0}
+        isDispatching={Boolean(dispatchingLanes[i])}
       />
     )
-    
-    // Add gap if not the last set
+
     if (i < SYS_DIM.numSets - 1) {
-      const isMiddleGap = (i === 1)
+      const isMiddleGap = i === 1
       const currentGapWidth = isMiddleGap ? SYS_DIM.middleGap : SYS_DIM.gap
-      
+
       gaps.push(
-        <FloorGaps 
-          key={`gap-${i}`} 
-          position={[currentX + SYS_DIM.setWidth, 0, 0]} 
-          dim={{...SYS_DIM, gap: currentGapWidth}} 
+        <FloorGaps
+          key={`gap-${i}`}
+          position={[currentX + SYS_DIM.setWidth, 0, 0]}
+          dim={{ ...SYS_DIM, gap: currentGapWidth }}
         />
       )
       currentX += SYS_DIM.setWidth + currentGapWidth

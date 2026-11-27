@@ -1,6 +1,7 @@
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, Grid, Environment, GizmoHelper, GizmoViewport } from '@react-three/drei'
+import { Grid, Environment, GizmoHelper, GizmoViewport } from '@react-three/drei'
+import * as THREE from 'three'
 import CageFrame from './components/CageFrame'
 import HydraulicDoor from './components/HydraulicDoor'
 import MeshPanels from './components/MeshPanels'
@@ -11,191 +12,232 @@ import CartonFlowBed from './components/CartonFlowBed'
 import ProjectorBeams from './components/ProjectorBeams'
 import OperatorMonitors from './components/OperatorMonitors'
 import AutomationField from './components/AutomationField'
+import AmrFleet from './components/AmrFleet'
+import FlyingCarton from './components/FlyingCarton'
+import CameraRig, { CAMERA_PRESETS } from './components/CameraRig'
+import HudOverlay from './components/HudOverlay'
+import { useSimulation } from './simulation/useSimulation'
+import { getConcreteFloorTexture } from './utils/textures'
 
 // Main configuration dimensions (meters)
 export const DIM = {
   height: 2.7432,
-  width: 3.000,
-  depth: 2.200,
-  mainPost: 0.100,
-  secFrame: 0.050,
-  frontOpenW: 1.600,
-  frontOpenH: 2.200,
-  sideOpenW: 1.300,
-  sideOpenH: 2.200,
-  basePlateSize: 0.250,
+  width: 3.0,
+  depth: 2.2,
+  mainPost: 0.1,
+  secFrame: 0.05,
+  frontOpenW: 1.6,
+  frontOpenH: 2.2,
+  sideOpenW: 1.3,
+  sideOpenH: 2.2,
+  basePlateSize: 0.25,
   basePlateThick: 0.012,
-  doorFrame: 0.050,
-  meshThick: 0.010,
-  cylBodyDia: 0.050,
+  doorFrame: 0.05,
+  meshThick: 0.01,
+  cylBodyDia: 0.05,
   cylRodDia: 0.025,
-  cylLength: 0.900
+  cylLength: 0.9
 }
 
 export default function App() {
-  const [showLabels, setShowLabels] = useState(false)
-  const [doorOpen, setDoorOpen] = useState(false)
-  const [transparentMesh, setTransparentMesh] = useState(true)
-  
-  // Roller System States
-  const [showPallets, setShowPallets] = useState(true)
-  const [transparentPallets, setTransparentPallets] = useState(false)
+  const sim = useSimulation()
+  const initialPreset = useMemo(() => {
+    if (typeof window === 'undefined') return CAMERA_PRESETS[0]
+    const pid = new URLSearchParams(window.location.search).get('preset')
+    return CAMERA_PRESETS.find((p) => p.id === pid) || CAMERA_PRESETS[0]
+  }, [])
 
-  // Carton Flow State
-  const [cartonFlowUp, setCartonFlowUp] = useState(true)
+  const [activePreset, setActivePreset] = useState(initialPreset.id)
+  const [presetNonce, setPresetNonce] = useState(0)
 
-  // Projectors State
-  const [showProjectors, setShowProjectors] = useState(true)
-  const [isWrongSku, setIsWrongSku] = useState(false) // New state for wrong SKU (red lasers)
-  
-  // Lighting State
-  const [lightMode, setLightMode] = useState('on') // 'on', 'dim', 'off'
+  const concreteTexture = useMemo(() => getConcreteFloorTexture(), [])
 
-  const toggleLighting = () => {
-    if (lightMode === 'on') setLightMode('dim')
-    else if (lightMode === 'dim') setLightMode('off')
-    else setLightMode('on')
+  const selectPreset = (presetId) => {
+    setActivePreset(presetId)
+    setPresetNonce((n) => n + 1)
   }
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName?.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select') return
+
+      if (e.code === 'Space') {
+        e.preventDefault()
+        sim.setSimRunning((r) => !r)
+      } else if (e.key === 'd' || e.key === 'D') {
+        sim.toggleDoor()
+      } else if (e.key === 'e' || e.key === 'E') {
+        sim.toggleEStop()
+      } else if (e.key === 'l' || e.key === 'L') {
+        sim.toggleLighting()
+      } else if (e.key === 'h' || e.key === 'H') {
+        sim.setHudVisible((v) => !v)
+      } else {
+        const matched = CAMERA_PRESETS.find((p) => p.key === e.key)
+        if (matched) {
+          selectPreset(matched.id)
+        }
+      }
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [sim])
+
+  const bgColor =
+    sim.lightMode === 'on' ? '#cbd5e1' : sim.lightMode === 'dim' ? '#070b14' : '#020408'
 
   return (
     <>
-      <div className="ui-container">
-        <div className="ui-panel">
-          <div className="controls">
-            <button 
-              className={`control-btn ${lightMode === 'on' ? 'active' : ''}`}
-              style={{ backgroundColor: lightMode === 'dim' ? '#fbbf24' : lightMode === 'off' ? '#111' : '', color: lightMode === 'off' ? 'white' : '' }}
-              onClick={toggleLighting}
-            >
-              Atmosphere Lighting: {lightMode.toUpperCase()}
-            </button>
-            <button 
-              className={`control-btn ${isWrongSku ? 'error' : 'active'}`}
-              style={{ backgroundColor: isWrongSku ? '#ef4444' : '', color: isWrongSku ? 'white' : '' }}
-              onClick={() => setIsWrongSku(!isWrongSku)}
-            >
-              Simulate Wrong SKU: {isWrongSku ? 'ACTIVE (Red)' : 'OFF (Green)'}
-            </button>
-            <button 
-              className={`control-btn ${doorOpen ? 'active' : ''}`}
-              onClick={() => setDoorOpen(!doorOpen)}
-            >
-              Toggle Front Door: {doorOpen ? 'OPEN (Pallet Mode)' : 'CLOSED (Pick Mode)'}
-            </button>
-            <button 
-              className={`control-btn ${cartonFlowUp ? 'active' : ''}`}
-              onClick={() => setCartonFlowUp(!cartonFlowUp)}
-            >
-              Carton Flow Bed: {cartonFlowUp ? 'UP (Active)' : 'RETRACTED (Floor)'}
-            </button>
-            <button 
-              className={`control-btn ${showProjectors ? 'active' : ''}`}
-              onClick={() => setShowProjectors(!showProjectors)}
-            >
-              Toggle Overhead Projectors
-            </button>
-            <button 
-              className={`control-btn ${showLabels ? 'active' : ''}`}
-              onClick={() => setShowLabels(!showLabels)}
-            >
-              Toggle Labels
-            </button>
-            <button 
-              className={`control-btn ${transparentMesh ? 'active' : ''}`}
-              onClick={() => setTransparentMesh(!transparentMesh)}
-            >
-              Toggle Mesh Transparency
-            </button>
-            <button 
-              className={`control-btn ${showPallets ? 'active' : ''}`}
-              onClick={() => setShowPallets(!showPallets)}
-            >
-              Toggle Pallets
-            </button>
-            <button 
-              className={`control-btn ${transparentPallets ? 'active' : ''}`}
-              onClick={() => setTransparentPallets(!transparentPallets)}
-            >
-              Toggle Transparent Pallets
-            </button>
-          </div>
-        </div>
-      </div>
+      <HudOverlay
+        sim={sim}
+        activePreset={activePreset}
+        onSelectPreset={selectPreset}
+      />
 
-      <Canvas camera={{ position: [10, 8, -12], fov: 50 }}>
-        <color attach="background" args={[lightMode === 'on' ? '#f3f4f6' : lightMode === 'dim' ? '#050505' : '#000000']} />
-        
-        {/* Lighting */}
-        <ambientLight intensity={lightMode === 'on' ? 0.8 : lightMode === 'dim' ? 0.05 : 0.0} />
-        <directionalLight position={[5, 10, -8]} intensity={lightMode === 'on' ? 1.5 : lightMode === 'dim' ? 0.15 : 0.0} castShadow />
-        <directionalLight position={[-5, 5, -5]} intensity={lightMode === 'on' ? 1.0 : lightMode === 'dim' ? 0.05 : 0.0} />
-        
-        {lightMode !== 'off' && (
-          <Environment preset="warehouse" environmentIntensity={lightMode === 'on' ? 1.0 : 0.15} />
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        gl={{
+          antialias: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.05
+        }}
+        camera={{ position: initialPreset.pos, fov: 46 }}
+      >
+        <color attach="background" args={[bgColor]} />
+        <fog attach="fog" args={[bgColor, 32, 95]} />
+
+        {/* Warehouse Lighting */}
+        <ambientLight
+          intensity={sim.lightMode === 'on' ? 0.55 : sim.lightMode === 'dim' ? 0.08 : 0.0}
+        />
+        <directionalLight
+          position={[10, 14, 10]}
+          intensity={sim.lightMode === 'on' ? 1.55 : sim.lightMode === 'dim' ? 0.22 : 0.0}
+          castShadow
+          shadow-mapSize={[2048, 2048]}
+          shadow-bias={-0.0004}
+          shadow-camera-near={1}
+          shadow-camera-far={55}
+          shadow-camera-left={-14}
+          shadow-camera-right={14}
+          shadow-camera-top={14}
+          shadow-camera-bottom={-14}
+        />
+        <directionalLight
+          position={[-8, 7, -10]}
+          intensity={sim.lightMode === 'on' ? 0.7 : sim.lightMode === 'dim' ? 0.1 : 0.0}
+        />
+
+        {sim.lightMode !== 'off' && (
+          <React.Suspense fallback={null}>
+            <Environment
+              preset="warehouse"
+              environmentIntensity={sim.lightMode === 'on' ? 0.75 : 0.15}
+            />
+          </React.Suspense>
         )}
 
-        {/* Scene Objects - Rotate -90 on X to convert Z-up to Y-up */}
+        {/* Scene Objects - Rotate -90 on X to convert Z-up CAD space to Y-up */}
         <group position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          {/* Concrete Warehouse Floor */}
+          {/* Textured Concrete Warehouse Floor */}
           <mesh position={[0, 0, -0.01]} receiveShadow>
-            <planeGeometry args={[100, 100]} />
-            <meshStandardMaterial color="#9ca3af" roughness={0.8} />
+            <planeGeometry args={[120, 120]} />
+            <meshStandardMaterial
+              map={concreteTexture}
+              color={sim.lightMode === 'on' ? '#d1d5db' : '#475569'}
+              roughness={0.85}
+            />
           </mesh>
 
           <CageFrame dim={DIM} />
-          <HydraulicDoor dim={DIM} isOpen={doorOpen} />
-          <MeshPanels dim={DIM} transparent={transparentMesh} />
-          <SafetyDetails dim={DIM} />
-          {showLabels && <Labels dim={DIM} />}
-          
-          <CartonFlowBed isUp={cartonFlowUp} />
-          
-          {showProjectors && <ProjectorBeams isWrongSku={isWrongSku} />}
-          
-          {/* Operator Dashboard Monitors */}
-          <OperatorMonitors />
+          <HydraulicDoor
+            dim={DIM}
+            isOpen={sim.doorOpen}
+            eStop={sim.eStop}
+            showLabels={sim.showLabels}
+          />
+          <MeshPanels dim={DIM} transparent={sim.transparentMesh} />
+          <SafetyDetails
+            dim={DIM}
+            doorOpen={sim.doorOpen}
+            isWrongSku={sim.isWrongSku}
+            eStop={sim.eStop}
+            onToggleEStop={sim.toggleEStop}
+          />
+          {sim.showLabels && <Labels dim={DIM} />}
 
-          {/* 1-Acre Empty Automation Field extending out the back door */}
-          <AutomationField />
+          <CartonFlowBed isUp={sim.cartonFlowUp} eStop={sim.eStop} />
 
-          {/* Ground Grid Helper (as requested) */}
-          {/* gridHelper natively lies in XZ. We rotate it by Math.PI/2 so it lies in Local XY (the ground) */}
-          <gridHelper 
-            args={[30, 30, '#fbbf24', '#555555']} 
-            rotation={[Math.PI / 2, 0, 0]} 
-            position={[0, 0, 0.001]} 
+          {sim.showProjectors && (
+            <ProjectorBeams
+              isWrongSku={sim.isWrongSku}
+              eStop={sim.eStop}
+              activeLane={sim.activeLane}
+            />
+          )}
+
+          <OperatorMonitors
+            placedCounts={sim.placedCounts}
+            activeLane={sim.activeLane}
+            isWrongSku={sim.isWrongSku}
+            eStop={sim.eStop}
+            doorOpen={sim.doorOpen}
+            kpis={sim.kpis}
+            lastPickAt={sim.lastPickAt}
           />
 
-          {/* New Roller System placed in front of the cage */}
-          {/* Centered along X: -9.1088 / 2 = -4.5544 */}
-          {/* Placed in front of Y=-1.1m with a 1.6m walking aisle by setting Y offset to -4.6m */}
-          <RollerSystem 
-            position={[-4.5544, -4.6, 0]} 
-            showLabels={showLabels} 
-            showPallets={showPallets}
-            transparentPallets={transparentPallets}
-            isWrongSku={isWrongSku}
+          <AutomationField showPods={sim.showAmrField} />
+          {sim.showAmrField && (
+            <AmrFleet
+              simSpeed={sim.simSpeed}
+              eStop={sim.eStop}
+              doorOpen={sim.doorOpen}
+            />
+          )}
+
+          <FlyingCarton flyingCarton={sim.flyingCarton} />
+
+          <RollerSystem
+            position={[-4.5544, -4.6, 0]}
+            showLabels={sim.showLabels}
+            showPallets={sim.showPallets}
+            transparentPallets={sim.transparentPallets}
+            isWrongSku={sim.isWrongSku}
+            eStop={sim.eStop}
+            showProjectors={sim.showProjectors}
+            activeLane={sim.activeLane}
+            placedCounts={sim.placedCounts}
+            dispatchingLanes={sim.dispatchingLanes}
           />
         </group>
 
-        {/* Environment Helpers */}
-        <Grid 
-          position={[0, 0, 0]} 
-          args={[15, 15]} 
-          cellSize={0.5} 
-          cellThickness={1} 
-          cellColor="#555" 
-          sectionSize={1} 
-          sectionThickness={1.5} 
-          sectionColor="#888" 
-          fadeDistance={25} 
-          fadeStrength={1} 
+        {/* Station Footprint Grid */}
+        <Grid
+          position={[0, 0.002, 0]}
+          args={[16, 16]}
+          cellSize={0.5}
+          cellThickness={0.8}
+          cellColor="#64748b"
+          sectionSize={1}
+          sectionThickness={1.2}
+          sectionColor="#94a3b8"
+          fadeDistance={24}
+          fadeStrength={1}
         />
-        
-        <OrbitControls makeDefault target={[0, 1.37, 0]} minPolarAngle={0} maxPolarAngle={Math.PI / 2 + 0.1} />
-        
-        <GizmoHelper alignment="bottom-right" margin={[80, 80]}>
-          <GizmoViewport axisColors={['#ff3653', '#8adb00', '#2c8fdf']} labelColor="white" />
+
+        <CameraRig
+          activePreset={activePreset}
+          presetNonce={presetNonce}
+          initialTarget={initialPreset.target}
+          onManualOrbit={() => setActivePreset(null)}
+        />
+
+        <GizmoHelper alignment="bottom-left" margin={[70, 88]}>
+          <GizmoViewport axisColors={['#ef4444', '#22c55e', '#38bdf8']} labelColor="white" />
         </GizmoHelper>
       </Canvas>
     </>

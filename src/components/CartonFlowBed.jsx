@@ -1,119 +1,155 @@
-import React, { useRef } from 'react'
+import React, { useLayoutEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
+import * as THREE from 'three'
 
-export default function CartonFlowBed({ isUp }) {
+export default function CartonFlowBed({ isUp, eStop }) {
   const groupRef = useRef()
-  
-  // Animation loop
-  useFrame((state, delta) => {
-    if (groupRef.current) {
-      const targetZ = isUp ? 0.75 : 0.04 // 0.04 rests slightly above floor when retracted
-      groupRef.current.position.z += (targetZ - groupRef.current.position.z) * 5 * delta
-    }
-  })
+  const legsRef = useRef()
+  const wheelsMeshRef = useRef()
+  const axlesMeshRef = useRef()
 
-  // Bed spans from Y = -1.1 (cage door) to Y = -4.6 (front of pallet rollers)
-  // Length = 3.5m. Center Y = -2.85m.
   const length = 3.5
   const width = 0.8
   const sideRailHeight = 0.08
   const sideRailWidth = 0.04
-  
-  // Generate wheels
-  const wheelRows = []
+
   const numRows = Math.floor(length / 0.08)
   const numCols = 6
+  const totalWheels = numRows * numCols
   const rowSpacing = length / numRows
-  
-  for (let i = 0; i < numRows; i++) {
-    const yPos = -length/2 + (i + 0.5) * rowSpacing
-    for (let j = 0; j < numCols; j++) {
-      const xPos = -width/2 + sideRailWidth + 0.04 + j * ((width - sideRailWidth*2 - 0.08) / (numCols - 1))
-      wheelRows.push(
-        <mesh key={`wheel-${i}-${j}`} position={[xPos, yPos, 0]} rotation={[0, 0, Math.PI/2]} castShadow>
-          <cylinderGeometry args={[0.025, 0.025, 0.02, 12]} />
-          <meshStandardMaterial color="#111" roughness={0.6} />
-        </mesh>
-      )
+
+  const { wheelMatrices, axleMatrices } = useMemo(() => {
+    const dummy = new THREE.Object3D()
+    const wMats = []
+    const aMats = []
+
+    for (let i = 0; i < numRows; i++) {
+      const yPos = -length / 2 + (i + 0.5) * rowSpacing
+
+      dummy.position.set(0, yPos, 0)
+      dummy.rotation.set(0, 0, Math.PI / 2)
+      dummy.scale.set(1, 1, 1)
+      dummy.updateMatrix()
+      aMats.push(dummy.matrix.clone())
+
+      for (let j = 0; j < numCols; j++) {
+        const xPos =
+          -width / 2 +
+          sideRailWidth +
+          0.04 +
+          j * ((width - sideRailWidth * 2 - 0.08) / (numCols - 1))
+        dummy.position.set(xPos, yPos, 0)
+        dummy.rotation.set(0, 0, Math.PI / 2)
+        dummy.scale.set(1, 1, 1)
+        dummy.updateMatrix()
+        wMats.push(dummy.matrix.clone())
+      }
     }
-    // Axle
-    wheelRows.push(
-      <mesh key={`axle-${i}`} position={[0, yPos, 0]} rotation={[0, 0, Math.PI/2]}>
-        <cylinderGeometry args={[0.005, 0.005, width - sideRailWidth*2, 8]} />
-        <meshStandardMaterial color="#ccc" metalness={0.8} />
-      </mesh>
-    )
-  }
+    return { wheelMatrices: wMats, axleMatrices: aMats }
+  }, [length, numCols, numRows, rowSpacing, sideRailWidth, width])
 
-  return (
-    <group position={[0, -2.85, 0]}>
-      {/* Animated bed */}
-      <group ref={groupRef} position={[0, 0, 0.75]}>
-        {/* Left Rail */}
-        <mesh position={[-width/2 + sideRailWidth/2, 0, 0]} castShadow>
-          <boxGeometry args={[sideRailWidth, length, sideRailHeight]} />
-          <meshStandardMaterial color="#e5e7eb" metalness={0.4} roughness={0.5} /> {/* White accent */}
-        </mesh>
-        
-        {/* Right Rail */}
-        <mesh position={[width/2 - sideRailWidth/2, 0, 0]} castShadow>
-          <boxGeometry args={[sideRailWidth, length, sideRailHeight]} />
-          <meshStandardMaterial color="#e5e7eb" metalness={0.4} roughness={0.5} />
-        </mesh>
+  useLayoutEffect(() => {
+    if (wheelsMeshRef.current) {
+      wheelMatrices.forEach((m, i) => wheelsMeshRef.current.setMatrixAt(i, m))
+      wheelsMeshRef.current.instanceMatrix.needsUpdate = true
+    }
+    if (axlesMeshRef.current) {
+      axleMatrices.forEach((m, i) => axlesMeshRef.current.setMatrixAt(i, m))
+      axlesMeshRef.current.instanceMatrix.needsUpdate = true
+    }
+  }, [wheelMatrices, axleMatrices])
 
-        {/* Wheels */}
-        {wheelRows}
-        
-        {/* End Plates */}
-        <mesh position={[0, length/2, 0]} castShadow>
-          <boxGeometry args={[width, 0.02, sideRailHeight]} />
-          <meshStandardMaterial color="#e5e7eb" />
-        </mesh>
-        <mesh position={[0, -length/2, 0]} castShadow>
-          <boxGeometry args={[width, 0.02, sideRailHeight]} />
-          <meshStandardMaterial color="#e5e7eb" />
-        </mesh>
-      </group>
-      
-      {/* Legs */}
-      <Legs isUp={isUp} length={length} width={width} />
-    </group>
-  )
-}
-
-function Legs({ isUp, length, width }) {
-  const legsRef = useRef()
-  
   useFrame((state, delta) => {
+    if (eStop) return
+    const targetZ = isUp ? 0.75 : 0.04
+    const targetLegScale = isUp ? 1 : 0.03
+
+    if (groupRef.current) {
+      groupRef.current.position.z += (targetZ - groupRef.current.position.z) * Math.min(1, 5 * delta)
+    }
     if (legsRef.current) {
-      const targetScale = isUp ? 1 : 0.01 // shrink to almost 0 when retracted
-      legsRef.current.scale.z += (targetScale - legsRef.current.scale.z) * 5 * delta
+      legsRef.current.scale.z += (targetLegScale - legsRef.current.scale.z) * Math.min(1, 5 * delta)
     }
   })
 
-  const legZ = 0.75 / 2
   const legH = 0.75
-  const insetX = width/2 - 0.06
-  const insetY = length/2 - 0.2
+  const legZ = legH / 2
+  const insetX = width / 2 - 0.06
+  const insetY = length / 2 - 0.2
 
   return (
-    <group ref={legsRef}>
-      <mesh position={[-insetX, insetY, legZ]} castShadow>
-        <boxGeometry args={[0.04, 0.04, legH]} />
-        <meshStandardMaterial color="#666" />
-      </mesh>
-      <mesh position={[insetX, insetY, legZ]} castShadow>
-        <boxGeometry args={[0.04, 0.04, legH]} />
-        <meshStandardMaterial color="#666" />
-      </mesh>
-      <mesh position={[-insetX, -insetY, legZ]} castShadow>
-        <boxGeometry args={[0.04, 0.04, legH]} />
-        <meshStandardMaterial color="#666" />
-      </mesh>
-      <mesh position={[insetX, -insetY, legZ]} castShadow>
-        <boxGeometry args={[0.04, 0.04, legH]} />
-        <meshStandardMaterial color="#666" />
-      </mesh>
+    <group position={[0, -2.85, 0]}>
+      {/* Animated Carton Flow Bed */}
+      <group ref={groupRef} position={[0, 0, 0.75]}>
+        {/* Left & Right Side Rails */}
+        <mesh position={[-width / 2 + sideRailWidth / 2, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[sideRailWidth, length, sideRailHeight]} />
+          <meshStandardMaterial color="#e5e7eb" metalness={0.45} roughness={0.45} />
+        </mesh>
+        <mesh position={[width / 2 - sideRailWidth / 2, 0, 0]} castShadow receiveShadow>
+          <boxGeometry args={[sideRailWidth, length, sideRailHeight]} />
+          <meshStandardMaterial color="#e5e7eb" metalness={0.45} roughness={0.45} />
+        </mesh>
+
+        {/* Safety Orange Guide Lip */}
+        <mesh position={[-width / 2 + 0.01, 0, sideRailHeight / 2 + 0.01]}>
+          <boxGeometry args={[0.015, length, 0.02]} />
+          <meshStandardMaterial color="#ea580c" roughness={0.5} />
+        </mesh>
+        <mesh position={[width / 2 - 0.01, 0, sideRailHeight / 2 + 0.01]}>
+          <boxGeometry args={[0.015, length, 0.02]} />
+          <meshStandardMaterial color="#ea580c" roughness={0.5} />
+        </mesh>
+
+        {/* Instanced Rollers & Axles */}
+        <instancedMesh ref={wheelsMeshRef} args={[null, null, totalWheels]} castShadow>
+          <cylinderGeometry args={[0.025, 0.025, 0.02, 12]} />
+          <meshStandardMaterial color="#18181b" roughness={0.55} />
+        </instancedMesh>
+        <instancedMesh ref={axlesMeshRef} args={[null, null, numRows]}>
+          <cylinderGeometry args={[0.005, 0.005, width - sideRailWidth * 2, 8]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.8} roughness={0.25} />
+        </instancedMesh>
+
+        {/* End Stop Plates */}
+        <mesh position={[0, length / 2, 0]} castShadow>
+          <boxGeometry args={[width, 0.025, sideRailHeight]} />
+          <meshStandardMaterial color="#e5e7eb" metalness={0.4} roughness={0.5} />
+        </mesh>
+        <mesh position={[0, -length / 2, 0]} castShadow>
+          <boxGeometry args={[width, 0.025, sideRailHeight]} />
+          <meshStandardMaterial color="#e5e7eb" metalness={0.4} roughness={0.5} />
+        </mesh>
+      </group>
+
+      {/* Retractable Telescoping Support Legs & Cross-Bracing */}
+      <group ref={legsRef}>
+        {[
+          [-insetX, insetY],
+          [insetX, insetY],
+          [-insetX, -insetY],
+          [insetX, -insetY]
+        ].map(([x, y], i) => (
+          <mesh key={`leg-${i}`} position={[x, y, legZ]} castShadow>
+            <boxGeometry args={[0.045, 0.045, legH]} />
+            <meshStandardMaterial color="#4b5563" metalness={0.5} roughness={0.5} />
+          </mesh>
+        ))}
+
+        {/* Diagonal Scissor Cross-Braces */}
+        {[-insetX, insetX].map((x, idx) => (
+          <group key={`brace-${idx}`} position={[x, 0, legZ]}>
+            <mesh rotation={[0.42, 0, 0]}>
+              <boxGeometry args={[0.025, 1.4, 0.03]} />
+              <meshStandardMaterial color="#fbbf24" roughness={0.5} metalness={0.4} />
+            </mesh>
+            <mesh rotation={[-0.42, 0, 0]}>
+              <boxGeometry args={[0.025, 1.4, 0.03]} />
+              <meshStandardMaterial color="#fbbf24" roughness={0.5} metalness={0.4} />
+            </mesh>
+          </group>
+        ))}
+      </group>
     </group>
   )
 }
