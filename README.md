@@ -90,14 +90,14 @@ You can launch specific configurations directly via query string:
 
 ---
 
-## Standalone Pallet Build Planner (V24)
+## Standalone Pallet Build Planner (V25)
 
 The independent browser-local StackPath planning prototype is available in [`build-plan-app/index.html`](build-plan-app/index.html). Download or clone the repository and open that file in a browser; no server or dependency installation is required for this planner. The original React/Three.js digital twin remains unchanged.
 
 - Import order CSVs and recorded CASE-level material profiles, including units per case, outer dimensions, reported case weights and CASE barcode cross-references.
 - Manual build lab with placement editing, weight advisories, action history and CSV/JSON exports.
 - Automated hybrid stack-pattern search and MaxRects footprint optimization with a heuristic fallback, explicit stacking policies and geometry validation.
-- Read-only expandable 3D preview, orbit and zoom controls, and scan-assisted draft sequencing.
+- Read-only expandable 3D preview, orbit and zoom controls, and scan-assisted draft sequencing in a collapsible panel with live session status.
 - Professional navy/crimson workstation layout, import-to-export workflow status, onboarding, a prominent 3D viewer, accessible action controls, and collapsible engineering diagnostics.
 - Animated exploded-tier inspection in manual and automated views, adjustable visual tier spacing in the expanded viewer, and collapse to the assembled model. Exploding the view does not modify placement coordinates.
 - Six selectable automated carton orientations, with W × L × H (upright rotated) as the default. The chosen orientation establishes the vertical axis; alternate horizontal rotation is available for valid packing. Side/end configurations are draft-only pending physical approval. Actual orientation is shown in sequential guidance and CSV exports.
