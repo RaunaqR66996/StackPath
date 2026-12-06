@@ -2,7 +2,7 @@
 
 ### Intelligent mixed-carton palletization and warehouse packing optimization
 
-**Release: V26 · Functional engineering prototype**
+**Release: V27 · Functional engineering prototype**
 
 StackPath is a browser-local planning and execution-guidance platform for heterogeneous cartons. It converts order requirements and CASE-level material data into interactive 3D pallet layouts, with the objective of minimizing pallet count while respecting configured geometric and stacking constraints.
 
@@ -34,7 +34,7 @@ The following visuals are illustrative recreations of the V25 controls, using pa
 
 ## Get started
 
-**Latest application:** [StackPath Build Planner — V26](build-plan-app/index.html)
+**Latest application:** [StackPath Build Planner — V27](build-plan-app/index.html)
 
 1. Download the repository or clone it:
    ```bash
@@ -59,6 +59,7 @@ The standalone planner requires no server, dependency installation, or account. 
 | **Scan-assisted workflow** | CASE barcode matching, wrong/unknown/ambiguous scan rejection, placement confirmation, live progress, and scan transaction export |
 | **Weight advisories** | Known cargo weight, missing-weight flags, heavier remaining carton suggestions, and weight-aware candidate ranking |
 | **Engineering diagnostics** | Candidate comparisons, observed tiers, footprint/cube metrics, and validated manual-session benchmarking |
+| **Automated workstation** | Fixed desktop preview and playback, independent setup scrolling, import/settings tabs, and an expandable plan details drawer |
 | **Associate build guide** | Numbered per-tier footprints, exact SKU and orientation instructions, placement/support references, cumulative 3D checkpoints, and paginated draft handouts |
 | **Draft exports** | Printable associate build guides, carton placement CSV, manual session JSON, and scan logs |
 
@@ -151,6 +152,10 @@ Use synthetic or appropriately authorized data when demonstrating the public rep
 
 The scanner verifies material identity; it does not independently verify the physical carton position or load integrity. Exploratory or unapproved side/end configurations cannot initiate a scan session.
 
+## Automated workstation
+
+In Automated Plan, switch between **Import files** and **Build settings** on the left while inspecting the 3D pallet and tier footprint on the right. Configuration scrolls independently, the generate action stays accessible, and plan details (manifest, engineering diagnostics, carton master, scan-assisted build and draft notices) open below the preview. Smaller screens use a responsive stacked layout. This release changes the interface only; the packing engine, constraints and associate guide remain intact.
+
 ## Associate build guide
 
 After reviewing a generated plan, open **Associate build guide** to inspect each pallet and tier. Follow the numbered carton steps, red target positions, actual placed dimensions, orientation, front-left X/Y/Z offsets, supporting carton step references, per-tier pick quantities and cumulative 3D checkpoints. The guide can print the selected pallet or all pallets, paginating detailed placement instructions. The optional digital-review checkbox is not physical approval: incomplete or exceptional manual builds and exploratory configurations remain visibly marked as drafts.
@@ -172,7 +177,7 @@ The repository also contains the original React/Three.js GTP station and AR pall
 
 ![GTP station digital twin simulation](docs/images/hero-overview.png)
 
-*Conceptual station simulation; the standalone planner is the V26 product prototype. Physical hardware, projection calibration and WMS integration are separate development and validation activities.*
+*Conceptual station simulation; the standalone planner is the V27 product prototype. Physical hardware, projection calibration and WMS integration are separate development and validation activities.*
 
 <details>
 <summary>More GTP digital-twin visuals</summary>
@@ -211,7 +216,7 @@ The digital twin uses React, Three.js, React Three Fiber, and Vite. The standalo
 ```text
 StackPath/
 ├── build-plan-app/
-│   └── index.html       # Standalone V26 palletization planner
+│   └── index.html       # Standalone V27 palletization planner
 ├── src/                 # React/Three.js station digital twin
 ├── docs/images/         # Digital-twin demonstration visuals
 ├── index.html           # Digital-twin application entry
