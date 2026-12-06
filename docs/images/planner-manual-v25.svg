@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" role="img" aria-label="Manual pallet build lab"><title>Manual pallet build lab</title><rect width="1200" height="700" rx="16" fill="#edf2f7"/>
+<rect x="0" y="0" width="1200" height="85" rx="0" fill="#10243e" stroke="#10243e" stroke-width="1"/>
+<rect x="0" y="81" width="1200" height="4" rx="0" fill="#c92f42" stroke="#c92f42" stroke-width="1"/>
+<text x="32" y="35" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="start">STACKPATH</text>
+<text x="32" y="60" fill="#c8d6e7" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="700" text-anchor="start">PALLET ENGINE  /  V25</text>
+<text x="1164" y="36" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="20" font-weight="700" text-anchor="end">Manual pallet build lab</text>
+<text x="1164" y="60" fill="#c8d6e7" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="700" text-anchor="end">SYNTHETIC DEMONSTRATION</text>
+<text x="30" y="677" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="400" text-anchor="start">Synthetic operator build: select cartons, inspect support, correct placements, and capture the decision history.</text>
+<text x="1170" y="677" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" text-anchor="end">ILLUSTRATIVE INTERFACE RECREATION</text>
+<text x="30" y="118" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start">Manual plan  /  DEMO-001</text>
+<rect x="30" y="134" width="276" height="65" rx="8" fill="#ffffff" stroke="#d8e1ed" stroke-width="1"/>
+<rect x="30" y="134" width="4" height="65" rx="2" fill="#b4c3d7" stroke="#d8e1ed" stroke-width="1"/>
+<text x="44" y="154" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" text-anchor="start">PLACED</text>
+<text x="44" y="182" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="start">4 / 48</text>
+<rect x="318" y="134" width="276" height="65" rx="8" fill="#ffffff" stroke="#d8e1ed" stroke-width="1"/>
+<rect x="318" y="134" width="4" height="65" rx="2" fill="#b4c3d7" stroke="#d8e1ed" stroke-width="1"/>
+<text x="332" y="154" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" text-anchor="start">REMAINING</text>
+<text x="332" y="182" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="start">44</text>
+<rect x="606" y="134" width="276" height="65" rx="8" fill="#ffffff" stroke="#d8e1ed" stroke-width="1"/>
+<rect x="606" y="134" width="4" height="65" rx="2" fill="#c92f42" stroke="#d8e1ed" stroke-width="1"/>
+<text x="620" y="154" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" text-anchor="start">PALLETS</text>
+<text x="620" y="182" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="start">1</text>
+<rect x="894" y="134" width="276" height="65" rx="8" fill="#ffffff" stroke="#d8e1ed" stroke-width="1"/>
+<rect x="894" y="134" width="4" height="65" rx="2" fill="#b4c3d7" stroke="#d8e1ed" stroke-width="1"/>
+<text x="908" y="154" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" text-anchor="start">RATED CUBE</text>
+<text x="908" y="182" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="start">1.0%</text>
+<rect x="30" y="216" width="510" height="350" rx="9" fill="#ffffff" stroke="#d8e1ed" stroke-width="1"/>
+<rect x="30" y="216" width="510" height="40" rx="7" fill="#10243e" stroke="#10243e" stroke-width="1"/>
+<text x="46" y="242" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" text-anchor="start">Placement map</text>
+<rect x="48" y="268" width="474" height="285" rx="5" fill="#f7f9fc" stroke="#d8e1ed" stroke-width="1"/>
+<rect x="126.0" y="278.0" width="318.0" height="265.0" rx="0" fill="#ffffff" stroke="#53677e" stroke-width="1"/>
+<rect x="126.828125" y="515.671875" width="94.07499999999999" height="26.5" rx="0" fill="#8eb8d6" stroke="#53677e" stroke-width="1"/>
+<rect x="222.559375" y="515.671875" width="94.07499999999999" height="26.5" rx="0" fill="#8eb8d6" stroke="#53677e" stroke-width="1"/>
+<rect x="126.828125" y="464.328125" width="76.1875" height="49.6875" rx="0" fill="#f5c66d" stroke="#53677e" stroke-width="1"/>
+<rect x="556" y="216" width="614" height="350" rx="9" fill="#ffffff" stroke="#d8e1ed" stroke-width="1"/>
+<rect x="556" y="216" width="614" height="40" rx="7" fill="#10243e" stroke="#10243e" stroke-width="1"/>
+<text x="570" y="242" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" text-anchor="start">3D preview</text>
+<polygon points="694.85,424.53 877.40,518.70 1025.15,437.90 842.60,343.72" fill="#b89d71" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="694.85,442.49 877.40,536.67 877.40,518.70 694.85,424.53" fill="#826f50" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="877.40,536.67 1025.15,455.86 1025.15,437.90 877.40,518.70" fill="#97815d" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="711.49,395.27 755.22,417.84 782.93,402.68 739.19,380.12" fill="#ffd274" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="711.49,415.94 755.22,438.50 755.22,417.84 711.49,395.27" fill="#b89452" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="755.22,438.50 782.93,423.35 782.93,402.68 755.22,417.84" fill="#d5ac5f" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="695.79,404.31 749.79,432.17 764.57,424.09 710.57,396.23" fill="#97c3e3" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="695.79,424.52 749.79,452.38 749.79,432.17 695.79,404.31" fill="#6a8aa0" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="695.79,384.09 749.79,411.96 764.57,403.87 710.57,376.01" fill="#97c3e3" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="695.79,404.31 749.79,432.17 749.79,411.96 695.79,384.09" fill="#6a8aa0" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="749.79,452.38 764.57,444.30 764.57,424.09 749.79,432.17" fill="#7ca0ba" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="749.79,432.17 764.57,424.09 764.57,403.87 749.79,411.96" fill="#7ca0ba" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="750.75,432.66 804.75,460.52 819.52,452.44 765.52,424.58" fill="#97c3e3" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="750.75,452.87 804.75,480.73 804.75,460.52 750.75,432.66" fill="#6a8aa0" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<polygon points="804.75,480.73 819.52,472.65 819.52,452.44 804.75,460.52" fill="#7ca0ba" stroke="#53677e" stroke-width="1.15" stroke-linejoin="round"/>
+<rect x="30" y="582" width="160" height="38" rx="6" fill="#ffffff" stroke="#c7d4e4" stroke-width="1"/>
+<text x="110.0" y="607" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Rotate incoming</text>
+<rect x="203" y="582" width="126" height="38" rx="6" fill="#c92f42" stroke="#c92f42" stroke-width="1"/>
+<text x="266.0" y="607" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Place at X/Y</text>
+<rect x="342" y="582" width="100" height="38" rx="6" fill="#ffffff" stroke="#c7d4e4" stroke-width="1"/>
+<text x="392.0" y="607" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Undo</text>
+<rect x="455" y="582" width="100" height="38" rx="6" fill="#ffffff" stroke="#c7d4e4" stroke-width="1"/>
+<text x="505.0" y="607" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Redo</text>
+<rect x="568" y="582" width="125" height="38" rx="6" fill="#ffffff" stroke="#c7d4e4" stroke-width="1"/>
+<text x="630.5" y="607" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Add pallet</text>
+<rect x="710" y="582" width="460" height="53" rx="6" fill="#f7f9fc" stroke="#d8e1ed" stroke-width="1"/>
+<text x="724" y="604" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="start">Case inventory &amp; weight advisory</text>
+<text x="724" y="622" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" text-anchor="start">Choose a remaining material; review known case weight.</text>
+</svg>
