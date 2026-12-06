@@ -90,6 +90,19 @@ You can launch specific configurations directly via query string:
 
 ---
 
+## Standalone Pallet Build Planner (V20)
+
+The independent browser-local StackPath planning prototype is available in [`build-plan-app/index.html`](build-plan-app/index.html). Download or clone the repository and open that file in a browser; no server or dependency installation is required for this planner. The original React/Three.js digital twin remains unchanged.
+
+- Import order CSVs and recorded CASE-level material profiles, including units per case, outer dimensions, reported case weights and CASE barcode cross-references.
+- Manual build lab with placement editing, weight advisories, action history and CSV/JSON exports.
+- Automated hybrid stack-pattern search and MaxRects footprint optimization with a heuristic fallback, explicit stacking policies and geometry validation.
+- Read-only expandable 3D preview, orbit and zoom controls, and scan-assisted draft sequencing.
+
+The optimizer uses bounded search rather than a guarantee of mathematical optimality. All plans are engineering drafts: physical carton dimensions, compression limits, capacity, handling, transport stability and approved stacking constraints must be verified before floor use. Input data stays in the browser; use synthetic data when demonstrating the public repository.
+
+---
+
 ## Getting Started
 
 ```bash
