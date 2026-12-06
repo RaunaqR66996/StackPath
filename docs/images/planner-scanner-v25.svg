@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" role="img" aria-label="Scan-assisted execution"><title>Scan-assisted execution</title><rect width="1200" height="700" rx="16" fill="#edf2f7"/>
+<rect x="0" y="0" width="1200" height="85" rx="0" fill="#10243e" stroke="#10243e" stroke-width="1"/>
+<rect x="0" y="81" width="1200" height="4" rx="0" fill="#c92f42" stroke="#c92f42" stroke-width="1"/>
+<text x="32" y="35" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="start">STACKPATH</text>
+<text x="32" y="60" fill="#c8d6e7" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="700" text-anchor="start">PALLET ENGINE  /  V25</text>
+<text x="1164" y="36" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="20" font-weight="700" text-anchor="end">Scan-assisted execution</text>
+<text x="1164" y="60" fill="#c8d6e7" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="700" text-anchor="end">SYNTHETIC DEMONSTRATION</text>
+<text x="30" y="677" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="400" text-anchor="start">Draft barcode guidance. Identity match does not independently establish physical placement or stability.</text>
+<text x="1170" y="677" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="11" font-weight="700" text-anchor="end">ILLUSTRATIVE INTERFACE RECREATION</text>
+<text x="30" y="118" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" text-anchor="start">Collapsed by default</text>
+<rect x="30" y="134" width="1140" height="74" rx="10" fill="#ffffff" stroke="#d8e1ed" stroke-width="1"/>
+<rect x="47" y="150" width="38" height="38" rx="7" fill="#10243e" stroke="#10243e" stroke-width="1"/>
+<text x="66" y="176" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="25" font-weight="700" text-anchor="middle">▥</text>
+<text x="99" y="161" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" text-anchor="start">Scan-assisted build</text>
+<text x="99" y="184" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="400" text-anchor="start">Barcode verification and placement confirmation · Draft</text>
+<rect x="977" y="151" width="146" height="33" rx="6" fill="#eaf5ee" stroke="#eaf5ee" stroke-width="1"/>
+<text x="1050.0" y="173" fill="#226747" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Ready to start</text>
+<text x="1148" y="178" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="20" font-weight="700" text-anchor="middle">⌄</text>
+<text x="30" y="246" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" text-anchor="start">Expanded session</text>
+<rect x="30" y="264" width="1140" height="350" rx="10" fill="#ffffff" stroke="#d8e1ed" stroke-width="1"/>
+<text x="46" y="292" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start">Scan-assisted build</text>
+<rect x="46" y="310" width="176" height="38" rx="6" fill="#c92f42" stroke="#c92f42" stroke-width="1"/>
+<text x="134.0" y="335" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Start scan session</text>
+<rect x="232" y="310" width="125" height="38" rx="6" fill="#ffffff" stroke="#c7d4e4" stroke-width="1"/>
+<text x="294.5" y="335" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">End session</text>
+<text x="376" y="333" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="start">0 / 48 confirmed</text>
+<rect x="1000" y="313" width="146" height="33" rx="6" fill="#eaf5ee" stroke="#eaf5ee" stroke-width="1"/>
+<text x="1073.0" y="335" fill="#226747" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="700" text-anchor="middle">Session active</text>
+<text x="47" y="382" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="700" text-anchor="start">Cross-reference barcode</text>
+<rect x="46" y="394" width="872" height="44" rx="6" fill="#ffffff" stroke="#b8c9dc" stroke-width="1"/>
+<text x="59" y="421" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="700" text-anchor="start">000000000003</text>
+<rect x="932" y="397" width="218" height="38" rx="6" fill="#c92f42" stroke="#c92f42" stroke-width="1"/>
+<text x="1041.0" y="422" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Validate scan</text>
+<rect x="46" y="452" width="1104" height="62" rx="7" fill="#eaf5ee" stroke="#cde7d5" stroke-width="1"/>
+<text x="60" y="476" fill="#226747" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="700" text-anchor="start">Identity matched: DEMO-C</text>
+<text x="60" y="497" fill="#17304e" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" text-anchor="start">Target P001  |  X 0.12, Y 0.12, Z 0.00 in</text>
+<rect x="46" y="532" width="202" height="38" rx="6" fill="#c92f42" stroke="#c92f42" stroke-width="1"/>
+<text x="147.0" y="557" fill="#ffffff" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Confirm placement</text>
+<rect x="259" y="532" width="203" height="38" rx="6" fill="#ffffff" stroke="#c7d4e4" stroke-width="1"/>
+<text x="360.5" y="557" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Cancel pending scan</text>
+<rect x="481" y="532" width="171" height="38" rx="6" fill="#ffffff" stroke="#c7d4e4" stroke-width="1"/>
+<text x="566.5" y="557" fill="#10243e" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Export scan log</text>
+<text x="675" y="557" fill="#65758d" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="400" text-anchor="start">Confirmation advances the carton count.</text>
+</svg>
