@@ -12,6 +12,26 @@ It is designed for warehouse planning, goods-to-person (GTP) stations, packing o
 
 ---
 
+## Product showcase
+
+The following visuals are illustrative recreations of the V25 controls, using pallet layouts calculated by the actual engine from its synthetic demo. They are not live browser screenshots or production validation.
+
+### Automated mixed-carton planning
+
+![StackPath V25 automated pallet planner with 3D layout, footprint and placement controls](docs/images/planner-automated-v25.svg)
+
+### Exploded-tier inspection
+
+![StackPath V25 assembled and exploded views of the same synthetic pallet](docs/images/planner-exploded-v25.svg)
+
+### Manual build and barcode-guided execution
+
+| Manual build lab | Scan-assisted build |
+| --- | --- |
+| ![Manual carton placement and 3D preview](docs/images/planner-manual-v25.svg) | ![Collapsible scan panel and barcode confirmation](docs/images/planner-scanner-v25.svg) |
+
+---
+
 ## Get started
 
 **Latest application:** [StackPath Build Planner — V25](build-plan-app/index.html)
@@ -148,6 +168,27 @@ The repository also contains the original React/Three.js GTP station and AR pall
 ![GTP station digital twin simulation](docs/images/hero-overview.png)
 
 *Conceptual station simulation; the standalone planner is the V25 product prototype. Physical hardware, projection calibration and WMS integration are separate development and validation activities.*
+
+<details>
+<summary>More GTP digital-twin visuals</summary>
+
+### Projector guidance simulation
+
+![Overhead projection guidance demonstration](docs/images/projector-demo.gif)
+
+### Night-shift station
+
+![Night-shift AR palletizing simulation](docs/images/night-shift-ar.png)
+
+### AMR automation field
+
+![AMR-serviced fulfillment field](docs/images/amr-robotics-field.png)
+
+### Station geometry and hydraulic-door simulation
+
+![GTP station CAD and hydraulic door](docs/images/hydraulic-door-cad.png)
+
+</details>
 
 ### Run the digital twin
 
