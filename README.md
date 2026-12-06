@@ -1,131 +1,202 @@
-# StackPath — 3D Goods-to-Person (G2P) Pick Station & AR Palletizing Digital Twin
+# StackPath
 
-![StackPath Overhead AR Projector Lighting Up](docs/images/projector-demo.gif)
+### Intelligent mixed-carton palletization and warehouse packing optimization
 
-*Pick-triggered overhead AR laser palletizing on Lane 2 (`#7417606` • `CR333A`): projectors remain in standby until a carton is scanned at the station, then illuminate the exact Layer-2 target footprint and supporting carton underneath before turning off upon placement.*
+**Release: V25 · Functional engineering prototype**
 
-## What is StackPath?
+StackPath is a browser-local planning and execution-guidance platform for heterogeneous cartons. It converts order requirements and CASE-level material data into interactive 3D pallet layouts, with the objective of minimizing pallet count while respecting configured geometric and stacking constraints.
 
-**StackPath** is an interactive, real-time 3D digital twin of an automated **Goods-to-Person (G2P) warehouse pick station and Augmented Reality (AR) palletizing cell**, built with **React**, **Three.js**, and **React Three Fiber**.
+It is designed for warehouse planning, goods-to-person (GTP) stations, packing operations, and controlled evaluation of projection-guided fulfillment workflows.
 
-It models an end-to-end fulfillment workflow inside a **9 ft (2.74 m) hydraulic safety cage** connected directly to a **43,056 sq ft (100 m × 40 m) autonomous mobile robot (AMR) fulfillment field**:
-
-1. **AMR Pod Delivery (Rear Cage Entrance):** Autonomous mobile robots retrieve multi-shelf inventory pods stocked with pick totes from the 43,056 sq ft storage matrix and drive directly into the open rear bay of the 9 ft safety cage.
-2. **Guided Operator Picking:** Dual 27" workstation monitors (Zone A & Zone B), Zebra thermal label printers, handheld barcode scanners, and an extendable **Carton Flow Bed** support ergonomic picking from the cage's always-open side windows and front station.
-3. **Pick-Triggered Overhead AR Laser Palletizing:** Overhead laser projectors stay in **standby (OFF)** until a carton is picked and scanned at the station. Immediately after a box is picked, **only the target lane's projector lights up**, casting a neon-green (or red fault) target footprint (`Slot • SKU • Dimensions`) onto **4 floor-fixed pallet roller lanes** across **3 interlocking layers** until placement is confirmed and the full order pallet is shrink-wrapped for dispatch.
-4. **Multi-SKU Outbound CSV Wave Engine (`#7436608` – `#7408614`):** Powered by 10 multi-SKU LTL outbound orders with realistic package and master-carton dimensions (`mm`) and weights (`kg`) dynamically shelf-packed onto 40"×48" GMA pallets by crush class (`HEAVY` base → `MEDIUM` tie → `LIGHT` top cap), plus client-side **Load CSV** support for arbitrary outbound datasets.
-5. **Industrial Safety Interlocks:** A front hydraulic safety door switches the cell between **Pick Mode** (door locked, carton flow bed raised, light curtains active) and **Pallet Mode** (hydraulic door lifted via dual synchronized piston rods, carton flow bed retracted to the floor, and AMRs held outside the cage).
+> **Current status:** functional prototype under engineering validation. StackPath generates and checks digital layouts; it is not a certified load-stability system or a production WMS integration.
 
 ---
 
-## Visual Showcase
+## Get started
 
-### Full 3D Pick Station & 43,056 sq ft Field Overview
-Wide-angle view of the 9 ft hydraulic pick station, 4 palletizing roller lanes with overhead AR laser booms, Carton Flow Bed, and the connected 43,056 sq ft AMR storage field.
+**Latest application:** [StackPath Build Planner — V25](build-plan-app/index.html)
 
-![StackPath 3D G2P Pick Station Overview](docs/images/hero-overview.png)
+1. Download the repository or clone it:
+   ```bash
+   git clone https://github.com/RaunaqR66996/StackPath.git
+   ```
+2. Open `build-plan-app/index.html` in a modern desktop browser.
+3. Select **Load synthetic demo** to explore without operational data, or upload your order manifest and CASE material master.
+4. Choose **Manual Plan** or **Automated Plan**.
+5. Configure pallet dimensions, height, clearance, stacking policy, and preferred orientation. Inspect and export the draft build.
 
----
+The standalone planner requires no server, dependency installation, or account. Imported data is processed in the browser.
 
-### Night Shift AR Laser Palletizing
-Overhead projectors illuminate the exact next carton footprint, dimensions, and SKU directly on top of the active wooden pallet layer while completed cartons rest on instanced rubber roller rails.
+## Product capabilities
 
-![Night Shift AR Laser Palletizing](docs/images/night-shift-ar.png)
+| Module | Capability |
+| --- | --- |
+| **Material master** | CASE-level dimensions, units per case, known gross case weight, barcode references, SKU-specific Hi, and data-quality checks |
+| **Order intake** | CSV order manifests, exact quantity conversion and reconciliation, order and station selection |
+| **Automated planning** | Bounded hybrid stack-pattern search, integer quantity allocation, MaxRects footprint packing, and heuristic fallback |
+| **Manual planning** | Interactive carton placement, six orientations, support selection, exact coordinates, undo/redo, removal, and placement history |
+| **3D inspection** | Isometric viewing, rotation, zoom, full-size expanded workspace, exploded-tier inspection, and adjustable visual layer separation |
+| **Scan-assisted workflow** | CASE barcode matching, wrong/unknown/ambiguous scan rejection, placement confirmation, live progress, and scan transaction export |
+| **Weight advisories** | Known cargo weight, missing-weight flags, heavier remaining carton suggestions, and weight-aware candidate ranking |
+| **Engineering diagnostics** | Candidate comparisons, observed tiers, footprint/cube metrics, and validated manual-session benchmarking |
+| **Draft exports** | Printable build plans, carton placement CSV, manual session JSON, and scan logs |
 
----
+## How the optimization engine works
 
-### 43,056 sq ft Automation Field & AMR Fleet
-Seven animated Autonomous Mobile Robots operate across the fenced 43,056 sq ft (100 m × 40 m) warehouse floor—2 station-servicing G2P AMRs cycling inventory pods into the rear of the 9 ft cage and 5 highway AMRs cruising between 72 instanced storage pods (432 colored pick totes) and charging docks.
-
-![43,056 sq ft AMR Automation Field](docs/images/amr-robotics-field.png)
-
----
-
-### Hydraulic Front Door, Safety Interlocks & CAD Dimensions
-Switching to **Pallet Mode** lifts the front mesh door on dual synchronized chrome hydraulic cylinders, automatically retracts the scissor-lift carton flow bed, and overlays live 3D CAD engineering dimensions (`3000 mm × 2200 mm × 2743.2 mm`).
-
-![Hydraulic Door Pallet Mode & CAD Dimensions](docs/images/hydraulic-door-cad.png)
-
----
-
-## Key Features
-
-- **Multi-SKU Outbound Dataset & Dynamic Palletizing (`src/simulation/orderManifest.js`):**
-  - 10 multi-SKU LTL outbound orders (`#7436608`, `#7417606`, `#7417446`, `#7401539`, `#7402486`, `#7402496`, `#7401521`, `#7405009`, `#7378051`, `#7408614`) spanning 29 distinct SKUs across multiple carton footprints, weight classes, and case packs.
-  - Dynamic 3D shelf-packing palletizer (`computeOrderPalletSlots`) sorts by crush class (`HEAVY` → `MEDIUM` → `LIGHT`), groups flat layers, avoids pallet overhang, and centers each layer over the `1016 × 1219 mm` pallet.
-  - **5-Stage Pick-to-Project Cycle:** `Pick & Scan at Station` → `Target Lane Projector Lights Up` → `Controlled Horizontal + Vertical Placement` → `Projector Turns OFF` → `Stretch-Wrap & Dispatch`.
-  - Smooth Carton Flow Bed glide and 2-phase controlled placement (`StationCartonTransfer.jsx`), plus client-side **Load CSV** import and automatic wave induction as pallets ship.
-- **Industrial Safety & Fault Simulation:**
-  - **Front Hydraulic Door Interlock (`D`):** Automatically retracts the carton flow bed and holds incoming AMRs outside the rear cage threshold while open.
-  - **Emergency Stop (`E` or click 3D E-Stop buttons):** Immediately halts all actuator, carton, and AMR motion and strobes the corner stack lights crimson.
-  - **Wrong-SKU Interlock:** Turns the active overhead laser pyramid and pallet AR projection flashing red while flagging the Zone monitor with `SKU MISMATCH`.
-- **Command-Center HUD & Camera Presets (`1`–`6`):**
-  - Real-time KPI telemetry (`PPH` throughput, cartons placed, average pallet fill %, completed pallets, active AMRs).
-  - Collapsible **Station Inspector** drawer with 4-lane progress matrix, actuator toggles, visual layer chips, and live timestamped event feed.
-  - Optional synthesized Web Audio API feedback (barcode scan chirp, fault buzz, hydraulic whoosh, dispatch chime).
-- **High-FPS Procedural 3D Architecture:**
-  - Instanced geometry (`<instancedMesh>`) for roller rails, axles, anchor bolts, carton flow wheels, and warehouse storage pods/totes.
-  - Zero external image dependencies—concrete floors, hazard striping, pallet lumber grain, corrugated cardboard labels, and AMR floor lanes are generated procedurally via `THREE.CanvasTexture`.
-
----
-
-## Controls & Keyboard Shortcuts
-
-| Key / Control | Action |
-| :--- | :--- |
-| `Space` | Play / Pause live auto-picking simulation |
-| `1` – `6` | Smooth camera presets (`Overview`, `Operator`, `Blueprint`, `AMR Field`, `Hydraulics`, `AR Pallet`) |
-| `D` | Toggle Front Hydraulic Door (`Pick Mode` ↔ `Pallet Mode`) |
-| `E` | Engage / Reset Emergency Stop (`E-STOP`) |
-| `L` | Cycle warehouse lighting (`Daylight` → `Night Shift` → `Laser Only`) |
-| `H` | Hide / Show HUD overlay |
-| Mouse Drag / Scroll | Orbit, pan, and zoom (`OrbitControls` automatically yields from presets) |
-
-### URL Deep-Link Parameters
-You can launch specific configurations directly via query string:
-- `?preset=pallet&light=dim` — Night Shift AR pallet close-up
-- `?preset=robotics&light=dim` — 43,056 sq ft AMR fleet view
-- `?preset=door&door=open&labels=1` — Pallet Mode with hydraulic door open and CAD dimensions enabled
-- `?sku=wrong` or `?hud=0` — Start in Wrong-SKU fault mode or clean HUD-free viewport
-
----
-
-## Standalone Pallet Build Planner (V25)
-
-The independent browser-local StackPath planning prototype is available in [`build-plan-app/index.html`](build-plan-app/index.html). Download or clone the repository and open that file in a browser; no server or dependency installation is required for this planner. The original React/Three.js digital twin remains unchanged.
-
-- Import order CSVs and recorded CASE-level material profiles, including units per case, outer dimensions, reported case weights and CASE barcode cross-references.
-- Manual build lab with placement editing, weight advisories, action history and CSV/JSON exports.
-- Automated hybrid stack-pattern search and MaxRects footprint optimization with a heuristic fallback, explicit stacking policies and geometry validation.
-- Read-only expandable 3D preview, orbit and zoom controls, and scan-assisted draft sequencing in a collapsible panel with live session status.
-- Professional navy/crimson workstation layout, import-to-export workflow status, onboarding, a prominent 3D viewer, accessible action controls, and collapsible engineering diagnostics.
-- Animated exploded-tier inspection in manual and automated views, adjustable visual tier spacing in the expanded viewer, and collapse to the assembled model. Exploding the view does not modify placement coordinates.
-- Six selectable automated carton orientations, with W × L × H (upright rotated) as the default. The chosen orientation establishes the vertical axis; alternate horizontal rotation is available for valid packing. Side/end configurations are draft-only pending physical approval. Actual orientation is shown in sequential guidance and CSV exports.
-
-The optimizer uses bounded search rather than a guarantee of mathematical optimality. All plans are engineering drafts: physical carton dimensions, compression limits, capacity, handling, transport stability and approved stacking constraints must be verified before floor use. Input data stays in the browser; use synthetic data when demonstrating the public repository.
-
----
-
-## Getting Started
-
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. Start development server
-npm run dev
-
-# 3. Build for production
-npm run build
-
-# 4. Preview production build locally
-npm run preview
+```mermaid
+flowchart TD
+    A[Order and CASE master] --> B[Validate material and quantities]
+    B --> C[Generate compatible stack patterns]
+    C --> D[Search integer stack allocations]
+    D --> E[Pack stack footprints]
+    E --> F[Validate 3D geometry and constraints]
+    F --> G[Compare validated candidates]
+    G --> H[Select layout and placement sequence]
+    H --> I[3D inspection and draft exports]
 ```
 
----
+### Hybrid optimization
 
-## Tech Stack
+StackPath evaluates same-SKU and mixed-SKU stack patterns derived from the uploaded material profiles. It combines a bounded combinatorial allocation search with MaxRects-style footprint packing and an established heuristic fallback.
 
-- **React 18** & **Vite 5**
-- **Three.js** (`0.163`) with **@react-three/fiber** (`8.16`) & **@react-three/drei** (`9.105`)
-- **Web Audio API** & **HTML5 Canvas** procedural textures
+The candidate selection prioritizes pallet count, known-weight placement advisories, preferred carton orientation, and operational layout characteristics. The maximum height is a constraint, not a height-minimization objective.
+
+### Geometry checks
+
+- Exact case quantity reconciliation
+- Pallet deck boundaries and configured clearance
+- Carton-to-carton overlap prevention
+- Full single-carton footprint support for automated elevated placements
+- Active global and SKU-specific tier restrictions
+- User-configured maximum load height
+
+These are geometric checks, not proof of carton compression strength, transport stability, or physical pallet safety.
+
+## Configuration and orientation
+
+StackPath supports configurable **rectangular** pallet footprints and load heights.
+
+| Stacking policy | Behavior |
+| --- | --- |
+| Configured Ti-Hi | Enforces the entered global and explicit SKU-specific limits |
+| SKU-specific caps | Requires an explicit stacking cap for each material |
+| Exploratory adaptive | Explores height-based geometric possibilities without relaxing explicit SKU caps; scan execution is disabled |
+
+All six orthogonal carton orientations are available in manual and automated planning:
+
+- L × W × H — upright
+- **W × L × H — upright rotated (automated default)**
+- L × H × W — on side
+- H × L × W — on side rotated
+- W × H × L — on end
+- H × W × L — on end rotated
+
+The automated selection determines the vertical axis and preferred direction. Alternate horizontal rotation remains available when needed for valid packing. Side/end plans are draft-only and cannot start scan-guided execution pending physical orientation approval.
+
+## Input files
+
+Use the downloadable templates within the application, or prepare compatible CSVs.
+
+### Order manifest example
+
+```csv
+Order ID,Material Number,cases
+DEMO-001,DEMO-A,24
+DEMO-001,DEMO-B,9
+```
+
+### CASE material master example
+
+```csv
+Material Number,Cross Reference Number,Barcode UOM,case_length,case_width,case_height,units_per_case,case_weight_lb,max_hi
+DEMO-A,000000000001,CASE,14.2,4,4.5,1,2.5,3
+DEMO-B,000000000002,CASE,11.5,7.5,4.6,5,6,3
+```
+
+Use recorded outer case dimensions in inches and case weights in pounds. Native SCALE multi-UOM CSV exports are also supported; the application filters CASE records and distinguishes them from EACH and pallet records.
+
+StackPath does not invent missing case dimensions or default missing conversion quantities to one. Missing or conflicting data must be resolved before affected orders can be planned or scanned.
+
+Use synthetic or appropriately authorized data when demonstrating the public repository. Do not commit operational customer files.
+
+## Operator workflow
+
+1. Generate or review the draft pallet plan.
+2. Start an eligible scan-assisted session from the collapsible scanner panel.
+3. Scan the physical CASE cross-reference using a keyboard-mode scanner.
+4. Verify the expected material, orientation, and modeled placement.
+5. Confirm the placement to advance the sequence.
+6. Reconcile quantities and export the scan log.
+
+The scanner verifies material identity; it does not independently verify the physical carton position or load integrity. Exploratory or unapproved side/end configurations cannot initiate a scan session.
+
+## Visual inspection and exports
+
+The **Expand 3D** control opens a dedicated read-only viewer with orbit, tilt, zoom, and fit-to-view controls. **Explode tiers** visually separates carton layers for inspection without changing the model, physical coordinates, quantities, or exported build instructions.
+
+Exported draft artifacts include:
+
+- Numbered pallet footprints and tier counts
+- Sequential carton placement coordinates and orientations
+- Manual placement, rejection and override history
+- Barcode confirmation and exception logs
+
+## Related project: GTP station digital twin
+
+The repository also contains the original React/Three.js GTP station and AR palletizing simulation. It models an AMR-serviced workstation, carton flow, projection-guided placement, simulated actuators, and operational controls.
+
+![GTP station digital twin simulation](docs/images/hero-overview.png)
+
+*Conceptual station simulation; the standalone planner is the V25 product prototype. Physical hardware, projection calibration and WMS integration are separate development and validation activities.*
+
+### Run the digital twin
+
+```bash
+npm install
+npm run dev
+```
+
+Build for production with `npm run build` and preview with `npm run preview`.
+
+The digital twin uses React, Three.js, React Three Fiber, and Vite. The standalone Build Planner uses HTML, CSS, JavaScript, and Canvas without external runtime dependencies.
+
+## Repository structure
+
+```text
+StackPath/
+├── build-plan-app/
+│   └── index.html       # Standalone V25 palletization planner
+├── src/                 # React/Three.js station digital twin
+├── docs/images/         # Digital-twin demonstration visuals
+├── index.html           # Digital-twin application entry
+└── package.json         # Digital-twin dependencies and scripts
+```
+
+## Validation and roadmap
+
+### Implemented
+
+- Heterogeneous carton planning and mixed-SKU stack generation
+- CASE master ingestion and quantity reconciliation
+- Manual and automated planning
+- Six selectable orientations, expandable/exploded 3D visualization, and scan-guided draft sequencing
+- Geometry validation and export tooling
+
+### Next development milestones
+
+- Customer-specific packaging and maximum-height requirements
+- Approved orientation, compression, and load-bearing data models
+- Dynamic reoptimization for unexpected carton arrival sequences
+- Physical pilot validation and multi-order regression testing
+- WMS/ERP integration, persistence, audit, and enterprise access controls
+- Projection hardware and station-level operational ROI measurement
+
+### Important limitations
+
+The optimization search is bounded and does not guarantee an absolute mathematical optimum. Results depend on the accuracy of case dimensions, quantities, barcode mapping, and stacking constraints. Physical validation, approved packaging limits, weight distribution, pallet capacity, handling safety, and transport restraint must be established before operational use.
+
+## Project vision
+
+Build a practical planning and execution intelligence layer that helps warehouse teams evaluate mixed-carton pallet builds, standardize placement guidance, and measure pallet utilization and operational performance — without sacrificing packaging quality.
+
+**StackPath · Blue Ship Sync**
