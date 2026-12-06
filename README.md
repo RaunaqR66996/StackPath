@@ -90,7 +90,7 @@ You can launch specific configurations directly via query string:
 
 ---
 
-## Standalone Pallet Build Planner (V23)
+## Standalone Pallet Build Planner (V24)
 
 The independent browser-local StackPath planning prototype is available in [`build-plan-app/index.html`](build-plan-app/index.html). Download or clone the repository and open that file in a browser; no server or dependency installation is required for this planner. The original React/Three.js digital twin remains unchanged.
 
@@ -100,7 +100,7 @@ The independent browser-local StackPath planning prototype is available in [`bui
 - Read-only expandable 3D preview, orbit and zoom controls, and scan-assisted draft sequencing.
 - Professional navy/crimson workstation layout, import-to-export workflow status, onboarding, a prominent 3D viewer, accessible action controls, and collapsible engineering diagnostics.
 - Animated exploded-tier inspection in manual and automated views, adjustable visual tier spacing in the expanded viewer, and collapse to the assembled model. Exploding the view does not modify placement coordinates.
-- Automated carton orientation defaults to W × L × H (upright rotated); alternate upright orientations remain available to preserve valid packing. Actual placement orientation is shown in sequential guidance and CSV exports.
+- Six selectable automated carton orientations, with W × L × H (upright rotated) as the default. The chosen orientation establishes the vertical axis; alternate horizontal rotation is available for valid packing. Side/end configurations are draft-only pending physical approval. Actual orientation is shown in sequential guidance and CSV exports.
 
 The optimizer uses bounded search rather than a guarantee of mathematical optimality. All plans are engineering drafts: physical carton dimensions, compression limits, capacity, handling, transport stability and approved stacking constraints must be verified before floor use. Input data stays in the browser; use synthetic data when demonstrating the public repository.
 
