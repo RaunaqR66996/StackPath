@@ -1,0 +1,256 @@
+[
+  {
+    "order": "MIXED-TEST-01",
+    "total": 3,
+    "mixedPallets": 1,
+    "samePallets": 3,
+    "crossSkuSupports": 2,
+    "links": [
+      {
+        "sku": "DEMO-MEDIUM",
+        "code": "P002",
+        "serial": 1,
+        "x": 0.125,
+        "y": 0.125,
+        "z": 12,
+        "l": 29,
+        "w": 35,
+        "h": 10,
+        "tier": 2,
+        "support": 0,
+        "parent": "DEMO-LARGE"
+      },
+      {
+        "sku": "DEMO-SMALL",
+        "code": "P003",
+        "serial": 2,
+        "x": 0.125,
+        "y": 0.125,
+        "z": 22,
+        "l": 19,
+        "w": 24,
+        "h": 8,
+        "tier": 3,
+        "support": 1,
+        "parent": "DEMO-MEDIUM"
+      }
+    ],
+    "geometryReject": true,
+    "sameReject": true,
+    "layout": [
+      {
+        "id": 1,
+        "height": 30,
+        "cases": 3,
+        "boxes": [
+          {
+            "sku": "DEMO-LARGE",
+            "code": "P001",
+            "serial": 0,
+            "x": 0.125,
+            "y": 0.125,
+            "z": 0,
+            "l": 46,
+            "w": 38,
+            "h": 12,
+            "tier": 1,
+            "support": -1,
+            "parent": "DECK"
+          },
+          {
+            "sku": "DEMO-MEDIUM",
+            "code": "P002",
+            "serial": 1,
+            "x": 0.125,
+            "y": 0.125,
+            "z": 12,
+            "l": 29,
+            "w": 35,
+            "h": 10,
+            "tier": 2,
+            "support": 0,
+            "parent": "DEMO-LARGE"
+          },
+          {
+            "sku": "DEMO-SMALL",
+            "code": "P003",
+            "serial": 2,
+            "x": 0.125,
+            "y": 0.125,
+            "z": 22,
+            "l": 19,
+            "w": 24,
+            "h": 8,
+            "tier": 3,
+            "support": 1,
+            "parent": "DEMO-MEDIUM"
+          }
+        ]
+      }
+    ],
+    "method": "V18 heuristic fallback / Mixed-carton support surfaces",
+    "repeat": true
+  },
+  {
+    "order": "MIXED-TEST-02",
+    "total": 7,
+    "mixedPallets": 1,
+    "samePallets": 2,
+    "crossSkuSupports": 3,
+    "links": [
+      {
+        "sku": "DEMO-CHILD",
+        "code": "P002",
+        "serial": 1,
+        "x": 0.125,
+        "y": 0.125,
+        "z": 12,
+        "l": 18,
+        "w": 20,
+        "h": 8,
+        "tier": 2,
+        "support": 0,
+        "parent": "DEMO-LARGE"
+      },
+      {
+        "sku": "DEMO-CHILD",
+        "code": "P004",
+        "serial": 3,
+        "x": 18.125,
+        "y": 0.125,
+        "z": 12,
+        "l": 18,
+        "w": 20,
+        "h": 8,
+        "tier": 2,
+        "support": 0,
+        "parent": "DEMO-LARGE"
+      },
+      {
+        "sku": "DEMO-TOP",
+        "code": "P006",
+        "serial": 5,
+        "x": 36.125,
+        "y": 0.125,
+        "z": 12,
+        "l": 9,
+        "w": 12,
+        "h": 6,
+        "tier": 2,
+        "support": 0,
+        "parent": "DEMO-LARGE"
+      }
+    ],
+    "geometryReject": true,
+    "sameReject": true,
+    "layout": [
+      {
+        "id": 1,
+        "height": 28,
+        "cases": 7,
+        "boxes": [
+          {
+            "sku": "DEMO-LARGE",
+            "code": "P001",
+            "serial": 0,
+            "x": 0.125,
+            "y": 0.125,
+            "z": 0,
+            "l": 46,
+            "w": 38,
+            "h": 12,
+            "tier": 1,
+            "support": -1,
+            "parent": "DECK"
+          },
+          {
+            "sku": "DEMO-CHILD",
+            "code": "P002",
+            "serial": 1,
+            "x": 0.125,
+            "y": 0.125,
+            "z": 12,
+            "l": 18,
+            "w": 20,
+            "h": 8,
+            "tier": 2,
+            "support": 0,
+            "parent": "DEMO-LARGE"
+          },
+          {
+            "sku": "DEMO-CHILD",
+            "code": "P004",
+            "serial": 3,
+            "x": 18.125,
+            "y": 0.125,
+            "z": 12,
+            "l": 18,
+            "w": 20,
+            "h": 8,
+            "tier": 2,
+            "support": 0,
+            "parent": "DEMO-LARGE"
+          },
+          {
+            "sku": "DEMO-TOP",
+            "code": "P006",
+            "serial": 5,
+            "x": 36.125,
+            "y": 0.125,
+            "z": 12,
+            "l": 9,
+            "w": 12,
+            "h": 6,
+            "tier": 2,
+            "support": 0,
+            "parent": "DEMO-LARGE"
+          },
+          {
+            "sku": "DEMO-TOP",
+            "code": "P007",
+            "serial": 6,
+            "x": 36.125,
+            "y": 0.125,
+            "z": 18,
+            "l": 9,
+            "w": 12,
+            "h": 6,
+            "tier": 3,
+            "support": 5,
+            "parent": "DEMO-TOP"
+          },
+          {
+            "sku": "DEMO-CHILD",
+            "code": "P003",
+            "serial": 2,
+            "x": 0.125,
+            "y": 0.125,
+            "z": 20,
+            "l": 18,
+            "w": 20,
+            "h": 8,
+            "tier": 3,
+            "support": 1,
+            "parent": "DEMO-CHILD"
+          },
+          {
+            "sku": "DEMO-CHILD",
+            "code": "P005",
+            "serial": 4,
+            "x": 18.125,
+            "y": 0.125,
+            "z": 20,
+            "l": 18,
+            "w": 20,
+            "h": 8,
+            "tier": 3,
+            "support": 3,
+            "parent": "DEMO-CHILD"
+          }
+        ]
+      }
+    ],
+    "method": "V18 heuristic fallback / Mixed-carton support surfaces",
+    "repeat": true
+  }
+]

@@ -1,0 +1,6 @@
+Material Number,Cross Reference Number,Barcode UOM,case_length,case_width,case_height,units_per_case,case_weight_lb,max_hi
+DEMO-LARGE,000000000001,CASE,46,38,12,1,30,3
+DEMO-MEDIUM,000000000002,CASE,35,29,10,1,15,3
+DEMO-SMALL,000000000003,CASE,24,19,8,1,6,3
+DEMO-CHILD,000000000004,CASE,20,18,8,1,8,3
+DEMO-TOP,000000000005,CASE,12,9,6,1,3,3

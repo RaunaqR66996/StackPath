@@ -1,0 +1,51 @@
+StackPath V35 — Synthetic heterogeneous validation
+Settings: 48 x 40 in deck, 60 in usable carton height, Hi 3, Ti-Hi ON, 0.25 in gap, W x L x H, configured policy, requested quantity.
+
+[
+  {
+    "order": "MIXED-VALIDATION-001",
+    "sku": 8,
+    "cases": 36,
+    "units": 170,
+    "weight": 463,
+    "mixed": 2,
+    "hybrid": 2,
+    "single": 8,
+    "cross": 0,
+    "pallets": [
+      {
+        "cases": 21,
+        "height": 36,
+        "weight": 339,
+        "skus": 6
+      },
+      {
+        "cases": 15,
+        "height": 20,
+        "weight": 124,
+        "skus": 5
+      }
+    ]
+  },
+  {
+    "order": "MIXED-SUPPORT-002",
+    "sku": 3,
+    "cases": 3,
+    "units": 6,
+    "weight": 51,
+    "mixed": 1,
+    "hybrid": 1,
+    "single": 3,
+    "cross": 2,
+    "pallets": [
+      {
+        "cases": 3,
+        "height": 30,
+        "weight": 51,
+        "skus": 3
+      }
+    ]
+  }
+]
+
+Geometric validation only. Physical compression/transport stability not validated. Test barcodes and SKUs are synthetic.
